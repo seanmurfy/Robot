@@ -337,6 +337,104 @@
     border: 1px solid rgba(124,196,255,.35); background: rgba(17,24,29,.92); color: var(--text);
     padding: 0 18px; font-size: 16px; user-select: text; -webkit-user-select: text;
   }
+  /* ---------- Lens eye (v7.4): landscape camera view ----------
+     The right eye turns into a round lens showing the camera; the left eye stays his own and now and then
+     glances at it. body.lensing = lens shown (the eye is swapped for it); body.lens-open = morphed open
+     (removed first on close, so it morphs back). Only transform and opacity animate. Geometry in vmin:
+     lens 50 across, centred on the right eye; ring 60; left eye moved 8.5 left; whole face 13 left. */
+  .eyewrap { height: 31vmin; display: flex; align-items: center; position: relative; }
+  #eyeLWrap { transition: transform .3s cubic-bezier(.4,0,.2,1); }
+  #lens { position: absolute; left: 50%; top: 50%; width: 50vmin; height: 50vmin; margin: -25vmin 0 0 -25vmin;
+          visibility: hidden; pointer-events: none; }
+  body.lensing:not(.dash-open) #lens { visibility: visible; }
+  body.lensing:not(.dash-open) #eyeR { opacity: 0; }
+  body.lensing:not(.dash-open) #eyes { transform: none !important; }   /* the lens holds still; only the left eye glances */
+  body.lensing:not(.dash-open) #face { top: 0; right: 0; }
+  body.lens-open:not(.dash-open) #face { transform: translateX(-13vmin); }
+  body.lens-open:not(.dash-open) #eyeLWrap { transform: translateX(-8.5vmin); }
+  body.lens-open:not(.dash-open) #eyeLWrap.glance { transform: translate(-5vmin, -1vmin); }
+  #mouthBox { transition: transform .3s cubic-bezier(.4,0,.2,1); }
+  body.lens-open:not(.dash-open) #mouthBox { transform: translate(-4.25vmin, 12.5vmin); }   /* centred under both eyes, below the label */
+  body.lens-open:not(.dash-open) #caption { left: calc(12px + env(safe-area-inset-left)); right: auto; margin: 0;
+                                            max-width: 32vw; text-align: left; }
+  /* The lens itself: starts as the eye (scaled to 20x31 of 50, eye-coloured), opens to the live picture. */
+  #lensCore { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background: #0b1218; cursor: pointer;
+              outline: none; transform: scale(.4, .62); transition: transform .3s cubic-bezier(.4,0,.2,1);
+              box-shadow: 0 0 6vmin var(--glow), 0 0 0 1.5px rgba(190,225,255,.25); }
+  #lensCore::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--eye); z-index: 5;
+                     opacity: 1; transition: opacity .3s ease-in; pointer-events: none; }
+  body.lens-open #lensCore { transform: none; }
+  body.lens-open #lensCore::after { opacity: 0; }
+  body.lens-open:not(.dash-open) #lensCore, body.lens-open:not(.dash-open) .lbtn { pointer-events: auto; }
+  #lens.snap #lensCore { transform: scale(.96); transition: transform .08s ease-out; }
+  #lensCore:focus-visible { box-shadow: 0 0 0 3px var(--accent); }
+  #lensDim, #lensFlash { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity .3s; }
+  #lensDim { background: rgba(5,9,12,.6); }
+  #lensFlash { background: #fff; transition: opacity .15s; }
+  #lens.sending #lensDim { opacity: 1; }
+  #lens.sending #lensCore { cursor: progress; }
+  #lens.flash #lensFlash { opacity: .6; transition: none; }
+  /* Ring: blue tick marks, an orange gauge arc, a thin inner proximity arc and two orange markers. */
+  #lensRing { position: absolute; left: -5vmin; top: -5vmin; width: 60vmin; height: 60vmin; overflow: visible;
+              opacity: 0; transform: scale(.85) rotate(-25deg); transition: opacity .3s .05s, transform .35s cubic-bezier(.2,.9,.3,1); }
+  body.lens-open #lensRing { opacity: 1; transform: none; }
+  .lr-ticks { fill: none; stroke: rgba(124,196,255,.55); stroke-width: 2.4; stroke-dasharray: .3 1.3667; }
+  #lens.rec .lr-ticks { stroke: rgba(255,90,90,.8); }
+  #lens.rec #lensCore { box-shadow: 0 0 6vmin rgba(255,90,90,.35), 0 0 0 1.5px rgba(255,120,120,.5); }
+  #lrArc { fill: none; stroke: var(--listen); stroke-width: 1.6; stroke-linecap: round; }
+  #lrSweep { transform-box: view-box; transform-origin: 50% 50%; opacity: .3; transition: opacity .3s; }
+  #lens.body #lrSweep, #lens.sending #lrSweep { opacity: 1; }
+  #lens.sending:not(.body) #lrSweep { animation: lensSweep 1.1s linear infinite; }
+  @keyframes lensSweep { to { transform: rotate(360deg); } }
+  #lrNear { fill: none; stroke: var(--listen); stroke-width: .8; opacity: .75; }
+  .lr-mark { fill: var(--listen); }
+  #lensLabel { position: absolute; left: 50%; top: calc(100% + 6.5vmin); transform: translateX(-50%); white-space: nowrap;
+               font: 600 11px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .16em; color: var(--accent);
+               opacity: 0; transition: opacity .3s .1s; pointer-events: none; }
+  #lensLabel b { color: var(--listen); font-weight: 600; }
+  #lens.rec #lensLabel b { color: #ff6b6b; }
+  body.lens-open #lensLabel { opacity: .9; }
+  /* Controls: a column of round 48 px buttons to the right of the ring. */
+  #lensBtns { position: absolute; left: calc(100% + 5vmin + 12px); top: 50%; display: flex; flex-direction: column; gap: 10px;
+              opacity: 0; transform: translate(-12px, -50%); transition: opacity .3s .08s, transform .3s .08s; }
+  body.lens-open #lensBtns { opacity: 1; transform: translate(0, -50%); }
+  .lbtn { position: relative; width: 48px; height: 48px; padding: 0; border-radius: 50%; cursor: pointer;
+          border: 1px solid rgba(124,196,255,.35); background: rgba(17,24,29,.78);
+          display: flex; align-items: center; justify-content: center; transition: transform .12s; }
+  .lbtn:active { transform: scale(.9); }
+  .lbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .lbtn svg { width: 22px; height: 22px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .recdot { width: 16px; height: 16px; border-radius: 50%; background: #ff5a5a; }
+  .lbtn::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid #ff5a5a; opacity: 0; pointer-events: none; }
+  #lens.rec #lensRec::after { animation: recPulse 1s ease-out infinite; }
+  @keyframes recPulse { from { opacity: .9; transform: scale(.92); } to { opacity: 0; transform: scale(1.28); } }
+  #lens.solo #lensFlip { opacity: .35; cursor: default; }
+  /* Face lock: four orange corner brackets that glide to the biggest face, with the name underneath. */
+  #lensLock { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity .2s; }
+  #lens.locked #lensLock { opacity: 1; }
+  .lk { position: absolute; left: 0; top: 0; width: 18px; height: 18px; border: 2.5px solid var(--listen);
+        transition: transform .15s ease-out; will-change: transform; }
+  .lk.tl { border-right: 0; border-bottom: 0; } .lk.tr { border-left: 0; border-bottom: 0; }
+  .lk.bl { border-right: 0; border-top: 0; }    .lk.br { border-left: 0; border-top: 0; }
+  #lensWho { position: absolute; left: 0; top: 0; transition: transform .15s ease-out; white-space: nowrap;
+             font: 600 11px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .08em; color: var(--listen);
+             background: rgba(5,9,12,.62); padding: 3px 6px; border-radius: 4px; }
+  /* No face: a small reticle drifting about, scanning. */
+  #lensReticle { position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; z-index: 2;
+                 border-radius: 50%; border: 1.5px solid rgba(255,154,60,.8); opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #lensReticle::before, #lensReticle::after { content: ""; position: absolute; left: 50%; top: 50%; background: rgba(255,154,60,.8); }
+  #lensReticle::before { width: 44px; height: 1.5px; margin: -.75px 0 0 -22px; }
+  #lensReticle::after { width: 1.5px; height: 44px; margin: -22px 0 0 -.75px; }
+  body.lens-open #lens:not(.locked) #lensReticle { opacity: 1; animation: lensScan 9s ease-in-out infinite; }
+  @keyframes lensScan {
+    0%, 100% { transform: translate(0, 0); }      25% { transform: translate(5vmin, -3vmin); }
+    50% { transform: translate(-3vmin, 4vmin); }  75% { transform: translate(-5vmin, -2vmin); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    body.lens-open #lens:not(.locked) #lensReticle, #lens.sending:not(.body) #lrSweep { animation: none; }
+    #lens.rec #lensRec::after { animation: none; opacity: .9; }
+  }
+
   /* Debug label: only with "Show debug info" on */
   #version {
     position: fixed; bottom: calc(10px + env(safe-area-inset-bottom)); left: 12px; z-index: 10;
@@ -559,6 +657,8 @@
   /* Shared files tab */
   .fcard { display: flex; gap: 12px; align-items: center; border-bottom: 1px solid #172229; padding: 10px 0; }
   .fcard .fthumb, .fcard .fdoc { width: 64px; height: 64px; border-radius: 10px; }
+  .fcard:has(.fclip) { flex-wrap: wrap; }
+  .fcard .fclip { flex-basis: 100%; width: 100%; max-width: 480px; max-height: 50vh; border-radius: 10px; background: #000; }   /* a clip playing (v7.4), on its own row */
   .fcard .finfo { flex: 1; min-width: 0; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
   .fcard .finfo small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
   .fcard .finfo i { display: block; color: var(--muted); font-size: 13px; }
@@ -662,8 +762,35 @@
 
   <div id="face">
     <div id="eyes">
-      <div class="eye" id="eyeL"></div>
-      <div class="eye" id="eyeR"></div>
+      <div class="eyewrap" id="eyeLWrap"><div class="eye" id="eyeL"></div></div>
+      <div class="eyewrap" id="eyeRWrap">
+        <div class="eye" id="eyeR"></div>
+        <!-- Lens eye (v7.4, landscape): the right eye becomes the camera. See section 5. -->
+        <div id="lens" aria-hidden="true">
+          <svg id="lensRing" viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="lr-ticks" cx="50" cy="50" r="48" pathLength="100"/>
+            <g id="lrSweep"><circle id="lrArc" cx="50" cy="50" r="45.5" pathLength="100"/></g>
+            <circle id="lrNear" cx="50" cy="50" r="43" pathLength="100"/>
+            <path class="lr-mark" d="M47.4 .4h5.2L50 4z"/>
+            <path class="lr-mark" d="M47.4 99.6h5.2L50 96z"/>
+          </svg>
+          <div id="lensCore" role="button" tabindex="-1" aria-label="Snap a picture: ask what Winslow sees">
+            <i id="lensDim"></i><i id="lensFlash"></i>
+            <div id="lensLock"><i class="lk tl"></i><i class="lk tr"></i><i class="lk bl"></i><i class="lk br"></i><span id="lensWho"></span></div>
+            <div id="lensReticle"></div>
+          </div>
+          <div id="lensLabel">CAMERA • <b>[LIVE]</b></div>
+          <div id="lensBtns">
+            <button class="lbtn" id="lensClose" aria-label="Close camera" tabindex="-1">
+              <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            <button class="lbtn" id="lensSnap" aria-label="Snapshot: ask what Winslow sees" tabindex="-1">
+              <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+            <button class="lbtn" id="lensRec" aria-label="Record a clip" aria-pressed="false" tabindex="-1"><span class="recdot"></span></button>
+            <button class="lbtn" id="lensFlip" aria-label="Switch camera" tabindex="-1">
+              <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg></button>
+          </div>
+        </div>
+      </div>
     </div>
     <div id="mouthBox"><div id="mouth"></div><div id="speech" aria-live="polite"></div></div>
   </div>
@@ -695,7 +822,7 @@
   <div id="dropHint">Drop it here for Winslow</div>
   <div id="actCard" role="dialog" aria-label="Download backup">
     <p id="actText"></p>
-    <label class="check"><input type="checkbox" id="actPhotos"> Include shared photos</label>
+    <label class="check"><input type="checkbox" id="actPhotos"> Include shared photos and clips</label>
     <div class="row">
       <button class="primary" id="actGo">Download backup</button>
       <button id="actX">Not now</button>
@@ -982,8 +1109,8 @@
 
         <h3 class="sgroup">Backup</h3>
         <small>Memory, journal, settings, log and shared files list in one file. Never your API key.</small>
-        <label class="check"><input type="checkbox" id="bPhotos"> Include shared photos</label>
-        <small>Much larger file. PDFs are never included.</small>
+        <label class="check"><input type="checkbox" id="bPhotos"> Include shared photos and clips</label>
+        <small>Much larger file, especially with clips. PDFs are never included.</small>
         <label class="check"><input type="checkbox" id="bFaces"> Include known faces</label>
         <small>Face prints and names from the People tab. They identify people, so they're left out unless ticked.</small>
         <div class="row">
@@ -1039,7 +1166,7 @@
    1. STORAGE: everything the robot knows lives in one object,
       saved in this browser's localStorage (on the phone).
    ========================================================= */
-const APP_VERSION = "v7.3";         // keep version.json in step with this
+const APP_VERSION = "v7.4";         // keep version.json in step with this
 // iPhone bug: after rotating, fixed buttons can be drawn in one place but tappable in another.
 // Snapping the page back to the top re-syncs them.
 function resyncLayout() {
@@ -2618,7 +2745,7 @@ async function think(userText, image, file, opts = {}) {
     return;
   }
   busy = true;
-  if (image) preview.classList.add("sending");          // bubble dims and ignores taps until the reply arrives
+  if (image) camCls("sending", true);                    // bubble (or lens) dims and ignores taps until the reply arrives; the lens arc sweeps
   setMood("thinking");
   // History only ever gets text: images are sent once and never stored.
   // A shared file is only ever sent with this one message; history keeps a short note of it (with its id).
@@ -2869,7 +2996,7 @@ async function think(userText, image, file, opts = {}) {
               : `My apologies, ${addr()}. My brain appears to have hiccupped.`);
   } finally {
     busy = false;
-    preview.classList.remove("sending");
+    camCls("sending", false);
     clearTimeout(wiresTimer);
   }
 }
@@ -2937,6 +3064,7 @@ async function startCamera() {
   const gen = ++camGen;
   stopTrackStream();                                     // one camera at a time: the preview takes over face tracking
   stopSensesStream();                                    // ...and the dashboard's Senses view
+  stopRecording();                                       // switching cameras ends (and saves) a clip
   stopStream();
   const want = brain.camera === "environment" ? "environment" : "user";
   const { stream, facing, fellBack } = await getCamera(want);
@@ -2964,16 +3092,14 @@ async function openPreview() {
   camOpening = true;
   photoSentThisPreview = false;
   document.body.classList.add("previewing");
-  clearTimeout(pvCloseTimer); preview.classList.remove("closing");
-  preview.classList.add("open"); lookBtn.classList.add("on");
-  // "Tap to snap" shows under the bubble the first three times the camera opens, then never again.
-  const hint = (brain.snapHints || 0) < 3;
-  preview.classList.toggle("show-hint", hint);
-  if (hint) { brain.snapHints = (brain.snapHints || 0) + 1; save(); }
-  setMood("neutral"); lookAt(6, -5);                     // eyes glance up at the daydream bubble
+  lookBtn.classList.add("on");
+  setMood("neutral");
+  if (lensMode()) lensShow(true);                        // landscape: the right eye becomes the lens (v7.4)
+  else bubbleShow(true);                                 // portrait: the daydream bubble
   show("Opening my eyes…");
   try {
     if (!(await startCamera())) return false;
+    lensLabelSet();
     if (caption.textContent === "Opening my eyes…") show("I am looking. Ask me what I see.");
     logEvent("state", `Camera opened (${camLabel(brain.camera)})`);
     bumpIdle();
@@ -2990,15 +3116,12 @@ async function openPreview() {
 
 function closePreview() {
   if (camStream) logEvent("state", "Camera closed");
+  stopRecording();                                       // a clip being recorded is saved first
   camGen++;                                              // cancels any camera still opening
   stopStream();
   clearTimeout(idleTimer);
-  // The bubble shrinks back into the trail, then hides (the camera itself is already off).
-  if (preview.classList.contains("open") && !document.hidden) {
-    preview.classList.add("closing");
-    clearTimeout(pvCloseTimer);
-    pvCloseTimer = setTimeout(() => preview.classList.remove("open", "closing"), 300);
-  } else preview.classList.remove("open", "closing");
+  bubbleHide(!document.hidden);                          // the bubble shrinks back into the trail
+  lensHide(!document.hidden);                            // the lens morphs back into his right eye
   document.body.classList.remove("previewing");
   lookBtn.classList.remove("on");
   lookAt(0, 0);
@@ -3015,8 +3138,8 @@ async function grabFrame() {
   c.width = Math.round(pv.videoWidth * scale);
   c.height = Math.round(pv.videoHeight * scale);
   c.getContext("2d").drawImage(pv, 0, 0, c.width, c.height);
-  preview.classList.add("flash"); document.body.classList.add("focusing");
-  setTimeout(() => preview.classList.remove("flash"), 150);
+  camCls("flash", true); document.body.classList.add("focusing");
+  setTimeout(() => camCls("flash", false), 150);
   setTimeout(() => document.body.classList.remove("focusing"), 650);
   return c.toDataURL("image/jpeg", small ? 0.6 : 0.7);
 }
@@ -3025,8 +3148,10 @@ lookBtn.addEventListener("click", () => {
   unlockSpeech();
   if (previewOpen()) closePreview(); else openPreview();
 });
-flipBtn.addEventListener("click", async () => {
+flipBtn.addEventListener("click", flipCamera);
+async function flipCamera() {
   unlockSpeech();
+  if (flipBtn.disabled) return;                          // only one camera here
   brain.camera = brain.camera === "environment" ? "user" : "environment";
   save();
   show(`Switched to the ${camLabel(brain.camera)} camera.`);
@@ -3034,14 +3159,15 @@ flipBtn.addEventListener("click", async () => {
   bumpIdle();
   try { await startCamera(); }
   catch (err) { closePreview(); setMood("sad"); show(cameraErrorText(err)); setTimeout(() => setMood("neutral"), 2000); }
-});
+  lensLabelSet();
+}
 document.getElementById("pvClose").addEventListener("click", e => { e.stopPropagation(); closePreview(); show("Camera off."); });
 flipBtn.addEventListener("click", e => e.stopPropagation());   // trail dots never count as a snap
 let pvCloseTimer = null;
 
 // The middle trail dot only flips when there's another camera; otherwise it's just a dot.
 function setSolo(solo) {
-  preview.classList.toggle("solo", solo);
+  camCls("solo", solo);
   flipBtn.disabled = solo;
   if (solo) flipBtn.setAttribute("aria-hidden", "true"); else flipBtn.removeAttribute("aria-hidden");
 }
@@ -3057,9 +3183,9 @@ const pvClip = document.getElementById("pvClip");
 function snapFromBubble() {
   unlockSpeech();
   if (!previewOpen() || busy || capturing || preview.classList.contains("sending")) return;
-  preview.classList.remove("snap"); void preview.offsetWidth;   // restart the pulse
-  preview.classList.add("snap");                         // ring flashes on, bubble dips
-  setTimeout(() => preview.classList.remove("snap"), 90); // ...then the ring expands and fades, bubble springs back
+  camCls("snap", false); void preview.offsetWidth;      // restart the pulse
+  camCls("snap", true);                                  // ring flashes on, bubble (or lens) dips
+  setTimeout(() => camCls("snap", false), 90);           // ...then the ring expands and fades, bubble springs back
   bumpIdle();
   const t = "What do you see?";
   show(`<b>You:</b> ${esc(t)}`);
@@ -3071,6 +3197,264 @@ pvClip.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " "
 micBtn.addEventListener("click", bumpIdle);              // talking counts as activity
 typed.addEventListener("input", bumpIdle);               // so does typing
 document.addEventListener("visibilitychange", () => { if (document.hidden && previewOpen()) closePreview(); });
+
+/* ---------- Two looks for one camera (v7.4) ----------
+   Landscape: the "lens eye" (his right eye becomes the camera). Portrait: the daydream bubble.
+   One <video id="pv"> serves both: it is moved into whichever is showing. State classes that both
+   understand (sending, flash, snap, solo) go on both through camCls(). */
+const LANDSCAPE = matchMedia("(orientation: landscape)");
+const lensMode = () => LANDSCAPE.matches;
+const lensEl = document.getElementById("lens"), lensCore = document.getElementById("lensCore");
+const eyeLWrap = document.getElementById("eyeLWrap");
+function camCls(c, on) { preview.classList.toggle(c, on); lensEl.classList.toggle(c, on); }
+function placeVideo(box) {
+  if (pv.parentElement === box) return;
+  box.prepend(pv);                                       // a move inside one task keeps it playing; play() in case
+  if (pv.srcObject) pv.play().catch(() => {});
+}
+function bubbleShow(first) {
+  placeVideo(pvClip);
+  clearTimeout(pvCloseTimer); preview.classList.remove("closing");
+  preview.classList.add("open");
+  // "Tap to snap" shows under the bubble the first three times it opens, then never again.
+  const hint = first && (brain.snapHints || 0) < 3;
+  preview.classList.toggle("show-hint", hint);
+  if (hint) { brain.snapHints = (brain.snapHints || 0) + 1; save(); }
+  lookAt(6, -5);                                         // eyes glance up at the daydream bubble
+}
+function bubbleHide(animate) {
+  if (!preview.classList.contains("open")) return;
+  if (animate) {                                         // the bubble shrinks back down into the trail, then hides
+    preview.classList.add("closing");
+    clearTimeout(pvCloseTimer);
+    pvCloseTimer = setTimeout(() => preview.classList.remove("open", "closing"), 300);
+  } else preview.classList.remove("open", "closing");
+}
+
+/* ----- The lens eye ----- */
+let lensHideT = null, lensGlanceT = null, lensGaugeT = null;
+function lensShow(animate) {
+  placeVideo(lensCore);
+  clearTimeout(lensHideT);
+  lookAt(0, 0);
+  const b = document.body;
+  b.classList.add("lensing");
+  lensEl.setAttribute("aria-hidden", "false");
+  lensEl.querySelectorAll("[tabindex]").forEach(x => x.tabIndex = 0);
+  if (animate) { void lensEl.offsetWidth; requestAnimationFrame(() => { if (b.classList.contains("lensing")) b.classList.add("lens-open"); }); }
+  else b.classList.add("lens-open");
+  lensLabelSet();
+  updateLensGauge(lensBody ? lensBody.raw : null);
+  clearInterval(lensGaugeT); lensGaugeT = setInterval(lensGaugeDraw, 1000);   // a body that goes quiet drops back to "thinking"
+  lensGlance();
+  lensFaceStart();
+}
+function lensHide(animate) {
+  const b = document.body;
+  if (!b.classList.contains("lensing")) return;
+  b.classList.remove("lens-open");                       // morphs back into his right eye...
+  clearTimeout(lensGlanceT); eyeLWrap.classList.remove("glance");
+  clearInterval(lensGaugeT);
+  lensFaceStop();
+  lensEl.setAttribute("aria-hidden", "true");
+  lensEl.querySelectorAll("[tabindex]").forEach(x => x.tabIndex = -1);
+  clearTimeout(lensHideT);
+  const done = () => b.classList.remove("lensing");      // ...then the eye itself shows again
+  if (animate) lensHideT = setTimeout(done, 320); else done();
+}
+// The left eye glances at the lens now and then (every 6 to 12 s), briefly.
+function lensGlance() {
+  clearTimeout(lensGlanceT);
+  lensGlanceT = setTimeout(() => {
+    if (!document.body.classList.contains("lens-open")) return;
+    if (!document.body.classList.contains("dash-open")) {
+      eyeLWrap.classList.add("glance");
+      setTimeout(() => eyeLWrap.classList.remove("glance"), 700 + Math.random() * 500);
+    }
+    lensGlance();
+  }, 6000 + Math.random() * 6000);
+}
+// Turning the phone with the camera open swaps between the lens and the bubble.
+LANDSCAPE.addEventListener("change", () => {
+  if (!document.body.classList.contains("previewing")) return;
+  if (lensMode()) { bubbleHide(false); lensShow(false); }
+  else { stopRecording(); lensHide(false); bubbleShow(false); }
+});
+function lensLabelSet() {
+  const b = lensEl.querySelector("#lensLabel b");
+  if (clipRec) {
+    const s = Math.min(CLIP_MAX_MS, Date.now() - clipT0) / 1000 | 0;
+    b.textContent = `[REC ${String(s / 60 | 0).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}]`;
+  } else b.textContent = camStream ? "[LIVE]" : "[…]";
+}
+lensCore.addEventListener("click", snapFromBubble);
+lensCore.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); snapFromBubble(); } });
+document.getElementById("lensSnap").addEventListener("click", snapFromBubble);
+document.getElementById("lensClose").addEventListener("click", () => { closePreview(); show("Camera off."); });
+document.getElementById("lensFlip").addEventListener("click", flipCamera);
+document.getElementById("lensRec").addEventListener("click", () => { unlockSpeech(); bumpIdle(); clipRec ? stopRecording() : startRecording(); });
+
+/* ----- Face lock: corner brackets that follow the biggest face, with its name ----- */
+// With Follow faces on, trackTick() already detects on the preview's video ~10 times a second and calls
+// lensFaces(); otherwise the lens runs its own loop at the same rate, only while it is open and visible.
+let lensFaceT = null, lensLastFace = 0, lensDetFailed = false;
+const lensLk = [...lensEl.querySelectorAll(".lk")], lensWho = document.getElementById("lensWho");
+function lensFaceStart() { clearTimeout(lensFaceT); lensFaceT = setTimeout(lensTick, 300); }
+function lensFaceStop() { clearTimeout(lensFaceT); lensFaceT = null; lensEl.classList.remove("locked"); }
+async function lensTick() {
+  lensFaceT = null;
+  const on = () => document.body.classList.contains("lens-open") && camStream && !document.hidden;
+  if (!on()) return;
+  if (brain.followFaces) { lensFaceT = setTimeout(lensTick, 1000); return; }   // trackTick is doing it
+  if (!detector) {
+    if (lensDetFailed) return;                           // no face-finder (offline?): the reticle keeps scanning
+    try { await loadDetector(); } catch { lensDetFailed = true; return; }
+    if (!on()) return;
+  }
+  if (!capturing && pv.videoWidth && pv.readyState >= 2) {
+    let faces = [];
+    try { faces = detector.detectForVideo(pv, performance.now()).detections || []; } catch {}
+    lensFaces(faces, pv, true);
+  }
+  if (on() && !brain.followFaces) lensFaceT = setTimeout(lensTick, TRACK_MS);
+  else if (on()) lensFaceT = setTimeout(lensTick, 1000);
+}
+// own = the lens found it itself (Follow faces off), so it also does the recognising here.
+function lensFaces(faces, src, own) {
+  const now = Date.now();
+  if (!faces.length) { if (now - lensLastFace > 400) lensEl.classList.remove("locked"); return; }
+  const area = d => d.boundingBox.width * d.boundingBox.height;
+  const big = faces.reduce((a, b) => area(b) > area(a) ? b : a), box = big.boundingBox;
+  if (own) {
+    if (now - lensLastFace >= FACE_GONE_MS) recogReset();   // someone new: look afresh (section 15)
+    lastSeenFace = { box, src, at: now };
+    if (people.length) recogSee();
+  }
+  lensLastFace = now;
+  // Video pixels → lens pixels: the picture fills the circle (object-fit: cover) and the front camera is mirrored.
+  const D = lensCore.clientWidth, vw = src.videoWidth, vh = src.videoHeight;
+  if (!D || !vw || !vh) return;
+  const s = Math.max(D / vw, D / vh), ox = (D - vw * s) / 2, oy = (D - vh * s) / 2, pad = 4, k = 18;
+  let x0 = ox + box.originX * s - pad, x1 = ox + (box.originX + box.width) * s + pad;
+  const y0 = oy + box.originY * s - pad, y1 = oy + (box.originY + box.height) * s + pad;
+  if (pv.classList.contains("mirror")) [x0, x1] = [D - x1, D - x0];
+  const at = (el, x, y, extra = "") => { el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)${extra}`; };
+  at(lensLk[0], x0, y0); at(lensLk[1], x1 - k, y0); at(lensLk[2], x0, y1 - k); at(lensLk[3], x1 - k, y1 - k);
+  const name = lensWhoText();
+  if (lensWho.textContent !== name) lensWho.textContent = name;
+  // The name sits under the face, kept inside the circle (above the face if there's no room below).
+  const half = Math.min(D / 2 - 4, lensWho.offsetWidth / 2 + 14);
+  at(lensWho, clamp((x0 + x1) / 2, half, D - half), y1 + 26 < D - 8 ? y1 + 6 : Math.max(4, y0 - 26), " translateX(-50%)");
+  lensEl.classList.add("locked");
+}
+// "Sean" when recognised, "Unknown" otherwise; "…" for the second or two while he is still deciding.
+function lensWhoText() {
+  if (!people.length) return "Unknown";
+  if (!seenWho) return "…";
+  const p = seenWho.id && personById(seenWho.id);
+  return p ? p.name : "Unknown";
+}
+
+/* ----- Arc gauge ----- */
+// updateLensGauge(status): the body link calls this with each status from the body ({ tilt, mm, ... }), and with
+// null when it disconnects. With a body: the orange arc shows the phone's tilt (-20..+20 degrees, 0 at the top) and,
+// when "mm" is there, a thin inner arc fills as something comes close (full at 50 mm, empty at 500 mm or -1).
+// With no body (or nothing heard for 5 s): the arc means "thinking", dim at rest, sweeping while a photo is analysed.
+let lensBody = null;                                     // { tilt, mm, at, raw }
+const LENS_BODY_STALE_MS = 5000;
+function updateLensGauge(status) {
+  if (status && typeof status === "object") {
+    const tilt = Number(status.tilt), mm = Number(status.mm);
+    lensBody = { tilt: Number.isFinite(tilt) ? clamp(tilt, -20, 20) : (lensBody ? lensBody.tilt : 0),
+                 mm: "mm" in status && Number.isFinite(mm) ? mm : null, at: Date.now(), raw: status };
+  } else lensBody = null;
+  lensGaugeDraw();
+}
+window.updateLensGauge = updateLensGauge;
+function lensGaugeDraw() {
+  const arc = document.getElementById("lrArc"), near = document.getElementById("lrNear");
+  const body = !!lensBody && Date.now() - lensBody.at < LENS_BODY_STALE_MS;
+  lensEl.classList.toggle("body", body);
+  if (body) {
+    const t = lensBody.tilt, len = Math.max(.8, Math.abs(t) / 20 * 25);   // ±20 degrees = a quarter of the ring
+    arc.setAttribute("stroke-dasharray", `${len.toFixed(2)} ${(100 - len).toFixed(2)}`);
+    arc.setAttribute("transform", `rotate(${(-90 + (t < 0 ? t * 4.5 : 0) - (len === .8 ? 1.44 : 0)).toFixed(2)} 50 50)`);
+    const mm = lensBody.mm;
+    if (mm === null) near.setAttribute("visibility", "hidden");
+    else {
+      const fill = mm < 0 ? 0 : clamp((500 - mm) / 450, 0, 1);
+      near.setAttribute("visibility", "visible");
+      near.setAttribute("stroke-dasharray", `${(fill * 100).toFixed(2)} 100`);
+      near.setAttribute("transform", "rotate(-90 50 50)");
+    }
+  } else {                                               // "thinking": a short arc centred on the top
+    arc.setAttribute("stroke-dasharray", "12 88");
+    arc.setAttribute("transform", "rotate(-111.6 50 50)");
+    near.setAttribute("visibility", "hidden");
+  }
+}
+
+/* ----- Record: a short silent clip (up to 30 s), kept with the shared files ----- */
+// Video only: sound would mean opening the microphone, which crackles his voice on the Pixel (v7.2).
+const CLIP_MAX_MS = 30000;
+let clipRec = null, clipT0 = 0, clipTimer = null;
+function clipType() {
+  if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return "";
+  return ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"].find(t => MediaRecorder.isTypeSupported(t)) || "";
+}
+function videoThumb() {
+  try {
+    if (!pv.videoWidth) return "";
+    const k = FILE_THUMB_PX / Math.max(pv.videoWidth, pv.videoHeight), c = document.createElement("canvas");
+    c.width = Math.round(pv.videoWidth * k); c.height = Math.round(pv.videoHeight * k);
+    c.getContext("2d").drawImage(pv, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.7);
+  } catch { return ""; }
+}
+function startRecording() {
+  if (clipRec || !camStream) return;
+  if (!window.MediaRecorder) { show("This browser can't record video, I'm afraid."); return; }
+  const type = clipType(), chunks = [], t0 = Date.now(), thumb = videoThumb(), facing = brain.camera;
+  let r;
+  try { r = new MediaRecorder(new MediaStream(camStream.getVideoTracks()), { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 1500000 }); }
+  catch (e) { show("I couldn't start recording: " + esc(e.message || e.name)); return; }
+  r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  r.onstop = () => clipSave(chunks, r.mimeType || type, t0, thumb, facing);
+  r.onerror = () => { if (clipRec === r) stopRecording(); };
+  try { r.start(1000); } catch (e) { show("I couldn't start recording: " + esc(e.message || e.name)); return; }
+  clipRec = r; clipT0 = t0;
+  lensEl.classList.add("rec");
+  const btn = document.getElementById("lensRec");
+  btn.setAttribute("aria-pressed", "true"); btn.setAttribute("aria-label", "Stop recording");
+  clipTimer = setInterval(() => {
+    lensLabelSet(); bumpIdle();                          // recording counts as activity
+    if (Date.now() - clipT0 >= CLIP_MAX_MS) stopRecording();
+  }, 250);
+  lensLabelSet();
+  logEvent("state", "Started recording a clip");
+}
+function stopRecording() {
+  if (!clipRec) return;
+  const r = clipRec; clipRec = null;
+  clearInterval(clipTimer);
+  lensEl.classList.remove("rec");
+  const btn = document.getElementById("lensRec");
+  btn.setAttribute("aria-pressed", "false"); btn.setAttribute("aria-label", "Record a clip");
+  lensLabelSet();
+  try { if (r.state !== "inactive") r.stop(); } catch {}
+}
+// Kept exactly like a shared file (section 14): IndexedDB "files" + "fileData", listed on the Files tab, in backups.
+function clipSave(chunks, type, t0, thumb, facing) {
+  const blob = new Blob(chunks, { type: (chunks[0] && chunks[0].type) || type || "video/webm" });
+  if (!blob.size) return;
+  const secs = Math.max(1, Math.round((Date.now() - t0) / 1000)), d = new Date(t0);
+  const f = { id: "f" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+    name: `Clip ${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.${/mp4/.test(blob.type) ? "mp4" : "webm"}`,
+    kind: "video", mime: blob.type.slice(0, 80), size: blob.size, t: t0,
+    desc: `${Math.min(30, secs)} s from my ${camLabel(facing)} camera`, thumb, data: blob };
+  fileStore(f);
+  show(esc(`Clip saved (${Math.min(30, secs)} s). It's on the Files tab of my dashboard.`));
+}
 
 /* =========================================================
    6. SETTINGS PANEL
@@ -3636,6 +4020,7 @@ function trackTick() {
   let faces = [];
   try { faces = detector.detectForVideo(src, performance.now()).detections || []; }
   catch { return scheduleTrack(next); }
+  if (src === pv && document.body.classList.contains("lens-open")) lensFaces(faces, src, false);   // the lens's face lock (v7.4)
   if (faces.length) {
     const area = d => d.boundingBox.width * d.boundingBox.height;
     const big = faces.reduce((a, b) => area(b) > area(a) ? b : a);
@@ -5470,8 +5855,11 @@ const FILE_TEXT_MAX = 20000;                 // characters of a text file sent a
 const FILE_PDF_MAX = 10 * 1024 * 1024;       // bigger PDFs are refused (they'd be slow and costly to send)
 const FILE_IMG_PX = 1024, FILE_THUMB_PX = 160, FILES_KEEP = 200;
 const PDF_PLUGINS = [{ id: "file-parser", pdf: { engine: "cloudflare-ai" } }];   // OpenRouter's free PDF-to-text parser, works with any model
-const KIND_WORD = { image: "photo", text: "text file", pdf: "PDF" };
+const KIND_WORD = { image: "photo", text: "text file", pdf: "PDF", video: "video clip" };   // video = a clip he recorded (v7.4)
 const IMG_DATA_RE = /^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/]+=*$/;
+const VID_DATA_RE = /^data:video\/(?:webm|mp4)(?:;codecs=[A-Za-z0-9.,]+)?;base64,[A-Za-z0-9+/]+=*$/;   // clips in backups (v7.4)
+const VID_MAX_CHARS = 6e7;                   // a 30 s clip is a few MB; anything this big in a backup is refused
+const blobDataUrl = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(b); });
 let staged = null, picking = false;          // the file waiting in the text box; the file picker is open
 let sharedFiles = [];                        // what's kept (no full contents), newest first
 const fileIn = $("fileIn");
@@ -5498,7 +5886,7 @@ const filesLoaded = idbAll("files").then(list => {
 const fileData = id => idbTx("fileData", "readonly", tx => tx.objectStore("fileData").get(id)).then(r => r && r.data).catch(() => null);
 const sizeText = n => n < 1024 ? `${n} bytes` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`;
 const dateShort = t => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-const docTag = f => f.kind === "pdf" ? "PDF" : f.kind === "image" ? "IMG" : (String(f.name).match(/\.(md|csv|json)$/i) || [, "TXT"])[1].toUpperCase();
+const docTag = f => f.kind === "pdf" ? "PDF" : f.kind === "image" ? "IMG" : f.kind === "video" ? "VID" : (String(f.name).match(/\.(md|csv|json)$/i) || [, "TXT"])[1].toUpperCase();
 
 async function fileStore(f) {
   if (f.stored) return;
@@ -5511,7 +5899,8 @@ async function fileStore(f) {
       if (f.data) tx.objectStore("fileData").put({ id: f.id, data: f.data });
     });
   } catch (e) { logEvent("error", "Couldn't keep the shared file: " + (e && (e.message || e.name))); }
-  logEvent("saw", `Shared with ${brain.name}: ${f.name} (${KIND_WORD[f.kind]}, ${sizeText(f.size)})`);
+  logEvent("saw", f.kind === "video" ? `Recorded a clip: ${f.name} (${sizeText(f.size)})`
+    : `Shared with ${brain.name}: ${f.name} (${KIND_WORD[f.kind]}, ${sizeText(f.size)})`);
   for (const old of sharedFiles.slice(FILES_KEEP)) fileDel(old.id, true);   // only the newest 200 are kept
   if (dashIsOpen() && dashTab === "files") renderFiles();
 }
@@ -5532,6 +5921,7 @@ function fileDescribe(id, desc) {
 async function recallFile(id) {
   const m = sharedFiles.find(x => x.id === String(id || "").trim());
   if (!m) return { say: `I can't find that file any more, ${addr()}. It may have been deleted.` };
+  if (m.kind === "video") return { say: `That's a clip I recorded, ${addr()}, and I can only study stills. It's on the Files tab if you'd like to watch it; or open my camera and I'll take a fresh look.` };
   const data = await fileData(m.id);
   if (!data) return { say: `I only kept a note of "${m.name}", ${addr()}, not the file itself.` + (m.desc ? ` ${capFirst(m.desc.replace(/[.!?]+$/, ""))}.` : "") + " Share it again and I'll take another look." };
   return { file: { ...m, data, stored: true } };
@@ -5682,10 +6072,25 @@ function renderFiles() {
     `<div class="finfo">${esc(f.name)}${f.desc ? `<i>${esc(f.desc)}</i>` : f.excerpt ? `<i>${esc(f.excerpt.slice(0, 120))}</i>` : ""}` +
     `<small>${esc(new Date(f.t).toLocaleString([], { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }))} · ` +
     `${KIND_WORD[f.kind]}${f.size ? ", " + sizeText(f.size) : ""}${f.hasData ? "" : " · note only"}</small></div>` +
+    (f.kind === "video" && f.hasData ? `<button class="note-copy" data-play="${esc(f.id)}" aria-label="Play ${esc(f.name)}">Play</button>` : "") +
     `<button class="note-copy" data-del="${esc(f.id)}" aria-label="Delete ${esc(f.name)}">Delete</button></div>`).join("")
     : `<p class="dash-empty">Nothing shared yet. Tap the paperclip beside the text box to show me a photo or a file.</p>`;
 }
+// A recorded clip plays in place of its thumbnail (v7.4). Stored as a Blob, or as data from a restored backup.
+let clipUrl = null;
+async function playClip(id, card) {
+  const data = await fileData(id);
+  if (!data) return;
+  if (clipUrl) { URL.revokeObjectURL(clipUrl); clipUrl = null; }
+  const src = typeof data === "string" ? data : (clipUrl = URL.createObjectURL(data));
+  const v = document.createElement("video");
+  v.className = "fclip"; v.controls = true; v.playsInline = true; v.setAttribute("playsinline", ""); v.src = src;
+  const old = card.querySelector(".fthumb, .fdoc, .fclip"); if (old) old.replaceWith(v); else card.prepend(v);
+  v.play().catch(() => {});
+}
 $("fileList").addEventListener("click", e => {
+  const p = e.target.closest("[data-play]");
+  if (p) { poke(); playClip(p.dataset.play, p.closest(".fcard")); return; }
   const b = e.target.closest("[data-del]"); if (!b) return;
   poke();
   const f = sharedFiles.find(x => x.id === b.dataset.del);
@@ -5713,15 +6118,18 @@ async function buildBackup(withPhotos, withFaces) {
   BACKUP_SETTINGS.forEach(k => { if (brain[k] !== undefined) settings[k] = brain[k]; });
   const logs = (await getEvents(LOG_MAX)).reverse().map(({ t, type, text, links }) => ({ t, type, text, ...(links ? { links } : {}) }));
   const data = withPhotos ? new Map((await idbAll("fileData")).map(r => [r.id, r.data])) : null;
-  const files = sharedFiles.map(f => {
+  const files = [];
+  for (const f of sharedFiles) {
     const o = { id: f.id, name: f.name, kind: f.kind, mime: f.mime, size: f.size, t: f.t, desc: f.desc };
     if (f.kind === "text") o.excerpt = f.excerpt;
-    if (data && f.kind !== "pdf") {                       // photos (and documents' text) only when asked for; PDFs never
+    if (data && f.kind !== "pdf") {                       // photos, clips (and documents' text) only when asked for; PDFs never
       if (f.thumb) o.thumb = f.thumb;
-      if (data.get(f.id)) { o.data = data.get(f.id); if (f.cut) o.cut = true; }
+      let d = data.get(f.id);
+      if (d && typeof d !== "string") d = await blobDataUrl(d).catch(() => null);   // a recorded clip is kept as a Blob
+      if (d) { o.data = d; if (f.cut) o.cut = true; }
     }
-    return o;
-  });
+    files.push(o);
+  }
   return noSecrets(JSON.stringify({
     app: "winslow", backupVersion: BACKUP_VERSION, appVersion: APP_VERSION, exportedAt: new Date().toISOString(),
     memory: brain.memory, journal, settings, logs, files,
@@ -5828,6 +6236,7 @@ function cleanBackup(d) {
     if (typeof x.thumb === "string" && x.thumb.length < 200000 && IMG_DATA_RE.test(x.thumb)) f.thumb = x.thumb;
     if (x.kind === "image" && typeof x.data === "string" && x.data.length < 8e6 && IMG_DATA_RE.test(x.data)) f.data = x.data;
     if (x.kind === "text" && typeof x.data === "string") { f.data = x.data.slice(0, FILE_TEXT_MAX); f.cut = !!x.cut; }
+    if (x.kind === "video" && typeof x.data === "string" && x.data.length < VID_MAX_CHARS && VID_DATA_RE.test(x.data)) f.data = x.data;
     if (!files.some(o => o.id === f.id)) files.push(f);
   }
   const chat = d.chat && typeof d.chat === "object" ? d.chat : {};
