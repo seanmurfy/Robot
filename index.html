@@ -588,13 +588,37 @@
     overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
   }
   /* Save/Close stay pinned to the bottom of the screen while the settings scroll. */
-  #actions { position: sticky; bottom: -20px; background: var(--panel); padding: 10px 0 20px; z-index: 1; }
+  #actions { position: sticky; bottom: -20px; background: var(--panel); padding: 4px 0 20px; z-index: 1;
+             border-top: 1px solid #1d2a31; margin-top: 18px; }
+  #actions .row { margin-top: 8px; }
+  #settingsMsg:empty { display: none; }
+  /* Tabs (v7.3): pinned to the top of the card while a section scrolls; scroll sideways on a narrow phone. */
+  #setTabs { position: sticky; top: -20px; z-index: 1; background: var(--panel); display: flex; margin: 0 -18px;
+             padding: 0 10px; border-bottom: 1px solid #1d2a31; overflow-x: auto; scrollbar-width: none; }
+  #setTabs::-webkit-scrollbar { display: none; }
+  #setTabs button {
+    flex: 1 0 auto; min-height: 46px; padding: 0 9px; border: none; background: transparent; color: var(--muted);
+    font-size: 14px; font-family: inherit; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap;
+  }
+  #setTabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+  .spanel { padding-top: 4px; }
+  .spanel[hidden] { display: none; }
+  .card h3.sgroup { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+                    margin: 26px 0 0; padding-top: 14px; border-top: 1px solid #1d2a31; }
+  .card h3.sgroup.first { margin-top: 12px; padding-top: 0; border-top: none; }
+  /* Landscape phone: the pinned tabs and buttons take less of the short screen. */
+  @media (max-height: 500px) {
+    #setTabs button { min-height: 40px; }
+    #actions { padding-bottom: 14px; }
+    #actions .row button { padding: 9px; }
+    #settings .card > h2 { display: none; }
+  }
   #settings.open { display: flex; }
   .card {
     width: 100%; max-width: 520px; background: var(--panel);
     border-radius: 16px; padding: 18px; user-select: text; -webkit-user-select: text;
   }
-  .card h2 { font-size: 18px; font-weight: 600; margin-bottom: 12px; }
+  .card h2 { font-size: 18px; font-weight: 600; margin-bottom: 6px; }
   .card label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
   .card input, .card textarea, .card select {
     width: 100%; background: #0a1014; color: var(--text);
@@ -777,222 +801,236 @@
 
   <div id="settings">
     <div class="card">
-      <h2>Robot settings</h2>
-
-      <label for="sKey">OpenRouter API key</label>
-      <input id="sKey" type="password" placeholder="sk-or-..." autocomplete="off">
-      <small>Saved only on this phone, in this browser. Never put it in the HTML file.</small>
-
-      <label for="sModel">Everyday model</label>
-      <input id="sModel" type="text" placeholder="openrouter/auto" autocomplete="off">
-      <select id="sModelPick" aria-label="Choose the everyday model from OpenRouter's list"></select>
-      <small id="sModelPrice"></small>
-      <small>For conversation, remarks, timers, skills and his nightly dream: something quick and cheap. Any model name from
-        openrouter.ai/models; "openrouter/auto" picks one for you.</small>
-
-      <label for="sThink">Thinking model</label>
-      <input id="sThink" type="text" placeholder="e.g. a GPT, Gemini or Claude model that can see" autocomplete="off">
-      <select id="sThinkPick" aria-label="Choose the thinking model from OpenRouter's vision models"></select>
-      <small id="sThinkPrice"></small>
-      <small>A stronger model that can see, for photos, shared files and PDFs, and when you ask him to think carefully,
-        explain in detail, plan, compare, debug code or solve something in steps. The everyday model may also pass a hard
-        question up to it. Say "think harder" to have it answer your last question again. Past 80% of the budget it is
-        only used for photos, files, or when you ask. Leave empty to use the everyday model for everything.</small>
-
-      <label for="sBudget">Monthly budget (US dollars)</label>
-      <input id="sBudget" type="number" min="0" max="10000" step="0.5" inputmode="decimal">
-      <small>Spent so far: <span id="budgetNow"></span>. At 80% Winslow mentions it once and economises: no web search unless
-        you ask for one, smaller photos, fewer remarks. Counts every AI cost OpenRouter reports, and starts again on the 1st. 0 = no limit.</small>
-
-      <label for="sOver">When the budget is spent</label>
-      <select id="sOver">
-        <option value="ask">Ask me before each AI request</option>
-        <option value="block">Don't use the AI until next month</option>
-        <option value="allow">Carry on</option>
-      </select>
-      <small>Asking: say "yes" for that one request, or "yes, for today" to stop the asking until tomorrow. Dreams and
-        AI-written remarks and briefings don't run while he would have to ask.</small>
-
-      <label for="sCamera">Camera</label>
-      <select id="sCamera">
-        <option value="user">Front</option>
-        <option value="environment">Back</option>
-      </select>
-      <small>Which camera Winslow looks through. The switch button in the camera view changes it too.</small>
-
-      <label class="check"><input type="checkbox" id="sWeb"> Web search</label>
-      <small>Lets Winslow look up current things (scores, weather, news, opening hours) through OpenRouter.
-        Each search costs a little extra. Needs an API key.</small>
-
-      <label for="sEngine">Search engine</label>
-      <select id="sEngine">
-        <option value="perplexity">Perplexity</option>
-        <option value="auto">Auto (OpenRouter picks)</option>
-        <option value="exa">Exa</option>
-      </select>
-      <small>About $0.005 per search with Perplexity, $0.007 with Exa. Auto uses the model's own search where it has one.</small>
-
-      <label for="sCity">Home town</label>
-      <input id="sCity" type="text" placeholder="e.g. Springfield, MA" autocomplete="off">
-      <small>For the weather and local answers. Add the state if the name is common. It is looked up once on Open-Meteo
-        (free, no account) and only its map position is used after that; forecasts come from Open-Meteo in °F and mph.</small>
-
-      <label class="check"><input type="checkbox" id="sConvo"> Keep listening after replies</label>
-      <small>Tap Winslow's face once and just keep talking: it listens again after each answer. It stops when
-        you go quiet for a bit, or when you tap the face again.</small>
-
-      <label class="check"><input type="checkbox" id="sFollow"> Follow faces</label>
-      <small>Winslow's eyes follow your face using the front camera. Face-finding runs on this phone and no
-        pictures leave it. The camera stays on while it's switched on, so it uses more battery. He can also learn
-        who people are: look at him and say "remember my face". Known faces are listed on the dashboard's People tab.</small>
-
-      <label class="check"><input type="checkbox" id="sFaceGate"> Only listen when I'm in view</label>
-      <small>Works with Follow faces. If Winslow hasn't seen a face in the last 5 seconds, whatever the microphone
-        picked up is treated as background sound and ignored. Typed messages always go through.</small>
-
-      <label class="check"><input type="checkbox" id="sNoisy"> Noisy room mode</label>
-      <small>Winslow only acts on sentences that include his name (or something that sounds very like it), such as
-        "Winslow, what time is it". Everything else is ignored. For rooms with a television or other people talking.</small>
-
-      <label class="check"><input type="checkbox" id="sWake"> Wake word</label>
-      <small>Say "Winslow" (his name) instead of tapping his face: it wakes him if he's asleep, then he listens. Say the
-        name, wait for "Listening…", then speak. The microphone stays on while he's on screen, but the listening for his
-        name happens on this phone and no sound leaves it. The first time, it downloads about 40 MB. Uses more battery.
-        He still needs one tap after each launch before he can speak aloud.</small>
-
-      <label class="check"><input type="checkbox" id="sBarge"> Let me interrupt him</label>
-      <small>Tap his face while he is talking and he stops, quietly. With Wake word on, your voice stops him too:
-        "stop" or "cancel" drops the matter (he forgets the question and his answer, and the microphone stays shut);
-        "Winslow" or "wait" stops him and he listens for what you want next. He ignores those words when he
-        is the one saying them. Your voice has to carry over his, so speak up, or tap. Switch this off if he keeps cutting himself short.</small>
-
-      <label for="sEar">Microphone while he talks</label>
-      <select id="sEar">
-        <option value="after">Off until he finishes (no crackle; tap to interrupt)</option>
-        <option value="open">Stays on (voice interruptions, no switching)</option>
-        <option value="reopen">Back on just after he starts (older behaviour)</option>
-      </select>
-      <small>Only matters with Wake word and "Let me interrupt him" on. Switching the microphone on while he is
-        talking can make his second or third word crackle on some phones. "Stays on" keeps the wake-word microphone
-        running through his lines so your voice can still stop him; if his first words crackle with it, use "Off until he finishes". This phone only.</small>
-
-      <label for="sSense">Listening sensitivity: <span id="senseVal"></span></label>
-      <input type="range" id="sSense" min="0" max="2" step="1">
-      <small>How sure Winslow must be before acting on what he hears. Strict ignores more background sound but may
-        miss you; Relaxed accepts single words and fainter speech. For the wake word: on Strict his name must be said
-        entirely on its own, with a pause before and after; Normal allows one more word after it; Relaxed allows it
-        at the start of a sentence. With "Show debug info" on, ignored sound shows as
-        a faint "(ignored background sound)", and every one is in the dashboard log.</small>
-
-      <label for="sSleep">Sleep after</label>
-      <select id="sSleep">
-        <option value="0">Never</option>
-        <option value="2">2 min</option>
-        <option value="5">5 min</option>
-        <option value="10">10 min</option>
-      </select>
-      <small>With nothing going on, Winslow gets sleepy after this long and falls fully asleep 3 minutes later. Any tap wakes him.</small>
-
-      <label for="sProactive">Speaks first</label>
-      <select id="sProactive">
-        <option value="off">Off</option>
-        <option value="rarely">Rarely</option>
-        <option value="sometimes">Sometimes</option>
-      </select>
-      <small>Now and then Winslow speaks without being asked: a greeting, a welcome back, a reminder of something dated in
-        his memory, a nudge to stretch, or a word about the hour. Rarely: up to 3 a day, at least 2 hours apart.
-        Sometimes: up to 6 a day, at least 45 minutes apart. Never while you're talking, or with the camera or dashboard open.
-        He can only speak aloud once you've tapped the screen since opening the app; until then his words just appear.</small>
-
-      <label class="check"><input type="checkbox" id="sQuiet"> Quiet hours</label>
-      <div class="quiet-times">
-        <input type="time" id="sQuietFrom" aria-label="Quiet hours start"> <span>to</span>
-        <input type="time" id="sQuietTo" aria-label="Quiet hours end">
-      </div>
-      <small>During these hours, anything Winslow says first appears as words only, never aloud. Replies to you are unaffected.</small>
-
-      <label class="check"><input type="checkbox" id="sBrief"> Morning briefing</label>
-      <div class="quiet-times">
-        <span>Not before</span> <input type="time" id="sBriefFrom" aria-label="Earliest time for the morning briefing">
-      </div>
-      <small>The first time Winslow sees or hears you (or you tap him) after this time each day, outside quiet hours: a
-        greeting, the weather, alarms and reminders due today, a word on his recent journal, and a rating for the day ahead.
-        Under half a minute. Say "brief me" for one at any time. Each briefing is added to his journal.</small>
-
-      <label for="sName">Robot name</label>
-      <input id="sName" type="text">
-
-      <label for="sAddress">How Winslow addresses me</label>
-      <input id="sAddress" type="text" placeholder="sir">
-      <small>For example sir, ma'am, Master Sean, or your name.</small>
-
-      <label for="sVoice">Voice</label>
-      <select id="sVoice"></select>
-      <small id="voiceCount">Loading voices…</small>
-
-      <label for="sPitch">Pitch: <span id="pitchVal"></span></label>
-      <input id="sPitch" type="range" min="0.5" max="2" step="0.05">
-      <small>Higher = smaller and lighter. Lower = bigger and deeper.</small>
-
-      <label for="sRate">Speed: <span id="rateVal"></span></label>
-      <input id="sRate" type="range" min="0.6" max="1.6" step="0.05">
-
-      <label for="sHandoff">Audio handoff delay: <span id="handoffVal"></span></label>
-      <input id="sHandoff" type="range" min="0" max="500" step="25">
-      <small>Quiet time between the microphone closing and my voice starting. Raise it if my first words crackle; lower it for quicker replies. This phone only.</small>
-
-      <div class="row" style="margin-top:10px">
-        <button id="btnPreview">▶ Preview voice</button>
-        <button id="btnRandomVoice">🎲 Surprise me</button>
+      <h2>Settings</h2>
+      <!-- Tabs (v7.3): every field keeps its id; only the grouping changed. -->
+      <div id="setTabs" role="tablist" aria-label="Settings sections">
+        <button role="tab" data-stab="brain" aria-selected="true">Brain</button>
+        <button role="tab" data-stab="voice">Voice</button>
+        <button role="tab" data-stab="ears">Ears</button>
+        <button role="tab" data-stab="eyes">Eyes</button>
+        <button role="tab" data-stab="day">Day</button>
+        <button role="tab" data-stab="memory">Memory</button>
+        <button role="tab" data-stab="app">App</button>
       </div>
 
-      <label for="sPersona">Personality</label>
-      <textarea id="sPersona"></textarea>
+      <!-- ===== Brain ===== -->
+      <section class="spanel" data-stab="brain" role="tabpanel">
+        <label for="sKey">OpenRouter API key</label>
+        <input id="sKey" type="password" placeholder="sk-or-..." autocomplete="off">
+        <small>Saved only on this phone, in this browser.</small>
 
-      <label for="sMemory">Memory (one per line)</label>
-      <textarea id="sMemory"></textarea>
-      <small>Winslow adds to this when you tell him things. You can edit or delete lines here; a new line is saved as a
-        plain fact. Categories, dates and importance are on the dashboard's Memory tab ("show me your memory").</small>
+        <label for="sModel">Everyday model</label>
+        <input id="sModel" type="text" placeholder="openrouter/auto" autocomplete="off">
+        <select id="sModelPick" aria-label="Choose the everyday model from OpenRouter's list"></select>
+        <small id="sModelPrice"></small>
+        <small>For conversation, remarks, timers and skills: something quick and cheap. "openrouter/auto" picks one for you.</small>
 
-      <div class="row" id="actions">
-        <button class="primary" id="btnSave">Save</button>
-        <button id="btnClose">Close</button>
+        <label for="sThink">Thinking model</label>
+        <input id="sThink" type="text" placeholder="e.g. a GPT, Gemini or Claude model that can see" autocomplete="off">
+        <select id="sThinkPick" aria-label="Choose the thinking model from OpenRouter's vision models"></select>
+        <small id="sThinkPrice"></small>
+        <small>A stronger model that can see: used for photos, files, and hard questions (plan, compare, debug, "think
+          carefully"). Say "think harder" to re-ask your last question with it. Empty = the everyday model does everything.</small>
+
+        <label class="check"><input type="checkbox" id="sWeb"> Web search</label>
+        <small>Look up current things (scores, news, opening hours). Each search costs a little extra.</small>
+
+        <label for="sEngine">Search engine</label>
+        <select id="sEngine">
+          <option value="perplexity">Perplexity (about $0.005 a search)</option>
+          <option value="auto">Auto (OpenRouter picks)</option>
+          <option value="exa">Exa (about $0.007 a search)</option>
+        </select>
+
+        <h3 class="sgroup">Spending</h3>
+        <label for="sBudget">Monthly budget (US dollars)</label>
+        <input id="sBudget" type="number" min="0" max="10000" step="0.5" inputmode="decimal">
+        <small>Spent so far: <span id="budgetNow"></span>. At 80% he mentions it once and economises. Resets on the 1st. 0 = no limit.</small>
+
+        <label for="sOver">When the budget is spent</label>
+        <select id="sOver">
+          <option value="ask">Ask me before each AI request</option>
+          <option value="block">Don't use the AI until next month</option>
+          <option value="allow">Carry on</option>
+        </select>
+        <small>When asked, "yes, for today" stops the asking until tomorrow.</small>
+      </section>
+
+      <!-- ===== Voice ===== -->
+      <section class="spanel" data-stab="voice" role="tabpanel" hidden>
+        <label for="sName">Robot name</label>
+        <input id="sName" type="text">
+
+        <label for="sAddress">How Winslow addresses me</label>
+        <input id="sAddress" type="text" placeholder="sir">
+        <small>For example sir, ma'am, or your name.</small>
+
+        <label for="sVoice">Voice</label>
+        <select id="sVoice"></select>
+        <small id="voiceCount">Loading voices…</small>
+
+        <label for="sPitch">Pitch: <span id="pitchVal"></span></label>
+        <input id="sPitch" type="range" min="0.5" max="2" step="0.05">
+
+        <label for="sRate">Speed: <span id="rateVal"></span></label>
+        <input id="sRate" type="range" min="0.6" max="1.6" step="0.05">
+
+        <div class="row">
+          <button id="btnPreview">▶ Preview voice</button>
+          <button id="btnRandomVoice">🎲 Surprise me</button>
+        </div>
+
+        <label for="sPersona">Personality</label>
+        <textarea id="sPersona"></textarea>
+
+        <h3 class="sgroup">If his voice crackles</h3>
+        <label for="sHandoff">Audio handoff delay: <span id="handoffVal"></span></label>
+        <input id="sHandoff" type="range" min="0" max="500" step="25">
+        <small>Quiet time between a microphone closing and his voice starting. Raise it if his first words crackle. This phone only.</small>
+      </section>
+
+      <!-- ===== Ears ===== -->
+      <section class="spanel" data-stab="ears" role="tabpanel" hidden>
+        <label class="check"><input type="checkbox" id="sConvo"> Keep listening after replies</label>
+        <small>Tap his face once and just keep talking. Stops when you go quiet or tap again.</small>
+
+        <label class="check"><input type="checkbox" id="sWake"> Wake word</label>
+        <small>Say "Winslow", pause, then speak, instead of tapping. Runs on this phone; no sound leaves it. About 40 MB the
+          first time, and uses more battery. He still needs one tap per launch before he can speak aloud.</small>
+
+        <label class="check"><input type="checkbox" id="sBarge"> Let me interrupt him</label>
+        <small>A tap stops him. With Wake word on and the microphone on while he talks (below), "stop" or "cancel" drops
+          the matter and "Winslow" or "wait" makes him listen.</small>
+
+        <label for="sEar">Microphone while he talks</label>
+        <select id="sEar">
+          <option value="after">Off until he finishes (no crackle; tap to interrupt)</option>
+          <option value="open">Stays on (voice interruptions, no switching)</option>
+          <option value="reopen">Back on just after he starts (older behaviour)</option>
+        </select>
+        <small>Only matters with Wake word and interruptions on. Switching the microphone on mid-sentence can crackle. This phone only.</small>
+
+        <h3 class="sgroup">Background sound</h3>
+        <label for="sSense">Listening sensitivity: <span id="senseVal"></span></label>
+        <input type="range" id="sSense" min="0" max="2" step="1">
+        <small>Strict ignores more background sound but may miss you; Relaxed accepts single words and fainter speech.
+          Wake word: Strict = the name entirely on its own; Normal = one word may follow; Relaxed = at the start of a sentence.</small>
+
+        <label class="check"><input type="checkbox" id="sNoisy"> Noisy room mode</label>
+        <small>Only sentences that include his name count ("Winslow, what time is it"). For a television or other people talking.</small>
+
+        <label class="check"><input type="checkbox" id="sFaceGate"> Only listen when I'm in view</label>
+        <small>Needs Follow faces (Eyes tab). No face in the last 5 seconds = sound is ignored. Typing always works.</small>
+      </section>
+
+      <!-- ===== Eyes ===== -->
+      <section class="spanel" data-stab="eyes" role="tabpanel" hidden>
+        <label for="sCamera">Camera</label>
+        <select id="sCamera">
+          <option value="user">Front</option>
+          <option value="environment">Back</option>
+        </select>
+        <small>Which camera he looks through. The flip dot in the camera view changes it too.</small>
+
+        <label class="check"><input type="checkbox" id="sFollow"> Follow faces</label>
+        <small>His eyes follow your face. Runs on this phone; no pictures leave it. Keeps the camera on (more battery).
+          Say "remember my face" and he learns who you are; known faces are on the dashboard's People tab.</small>
+      </section>
+
+      <!-- ===== Day ===== -->
+      <section class="spanel" data-stab="day" role="tabpanel" hidden>
+        <label for="sCity">Home town</label>
+        <input id="sCity" type="text" placeholder="e.g. Springfield, MA" autocomplete="off">
+        <small>For the weather (Open-Meteo, free). Add the state if the name is common.</small>
+
+        <label for="sSleep">Sleep after</label>
+        <select id="sSleep">
+          <option value="0">Never</option>
+          <option value="2">2 min</option>
+          <option value="5">5 min</option>
+          <option value="10">10 min</option>
+        </select>
+        <small>Idle this long and he gets sleepy, then falls asleep 3 minutes later. Any tap wakes him.</small>
+
+        <label for="sProactive">Speaks first</label>
+        <select id="sProactive">
+          <option value="off">Off</option>
+          <option value="rarely">Rarely (up to 3 a day)</option>
+          <option value="sometimes">Sometimes (up to 6 a day)</option>
+        </select>
+        <small>Greetings, welcome backs, dated reminders, a nudge to stretch. Never while you're talking.</small>
+
+        <label class="check"><input type="checkbox" id="sQuiet"> Quiet hours</label>
+        <div class="quiet-times">
+          <input type="time" id="sQuietFrom" aria-label="Quiet hours start"> <span>to</span>
+          <input type="time" id="sQuietTo" aria-label="Quiet hours end">
+        </div>
+        <small>Anything he says first shows as words only. Replies to you are unaffected.</small>
+
+        <label class="check"><input type="checkbox" id="sBrief"> Morning briefing</label>
+        <div class="quiet-times">
+          <span>Not before</span> <input type="time" id="sBriefFrom" aria-label="Earliest time for the morning briefing">
+        </div>
+        <small>The first time he sees or hears you each day: weather, what's due, a word from his journal. Say "brief me" any time.</small>
+      </section>
+
+      <!-- ===== Memory ===== -->
+      <section class="spanel" data-stab="memory" role="tabpanel" hidden>
+        <label for="sMemory">Memory (one per line)</label>
+        <textarea id="sMemory"></textarea>
+        <small>Edit or delete lines; a new line is saved as a plain fact. Categories and dates are on the dashboard's Memory tab.</small>
+
+        <h3 class="sgroup">Backup</h3>
+        <small>Memory, journal, settings, log and shared files list in one file. Never your API key.</small>
+        <label class="check"><input type="checkbox" id="bPhotos"> Include shared photos</label>
+        <small>Much larger file. PDFs are never included.</small>
+        <label class="check"><input type="checkbox" id="bFaces"> Include known faces</label>
+        <small>Face prints and names from the People tab. They identify people, so they're left out unless ticked.</small>
+        <div class="row">
+          <button id="btnBackup">Download backup</button>
+          <button id="btnRestore">Restore from backup</button>
+        </div>
+        <input type="file" id="restoreIn" accept=".json,application/json" hidden>
+        <div id="restoreBox" hidden></div>
+        <small id="backupMsg"></small>
+
+        <h3 class="sgroup">Chat</h3>
+        <div class="row">
+          <button class="danger" id="btnReset">Forget chat</button>
+        </div>
+        <small>Clears the recent conversation. Long-term memory is kept.</small>
+      </section>
+
+      <!-- ===== App ===== -->
+      <section class="spanel" data-stab="app" role="tabpanel" hidden>
+        <h3 class="sgroup first">Updates</h3>
+        <small>Running <b id="updRunning"></b>. He checks for a newer version regularly and reloads himself when idle;
+          memory and settings are kept.</small>
+        <div class="row">
+          <button id="btnCheckUpdate">Check for updates</button>
+          <button id="btnReloadNow">Reload now</button>
+        </div>
+        <small id="updMsg"></small>
+
+        <h3 class="sgroup">Setup link</h3>
+        <div class="row">
+          <button id="btnSetupLink">🔗 Copy setup link</button>
+        </div>
+        <small>A private link holding your key, models, voice and settings: open it in any browser and he's set up.
+          <b>Never share or post it</b>: anyone with it can use your key.</small>
+
+        <h3 class="sgroup">Debug</h3>
+        <label class="check"><input type="checkbox" id="sDebug"> Show debug info</label>
+        <small id="debugLine"></small>
+      </section>
+
+      <div id="actions">
+        <small id="settingsMsg"></small>
+        <div class="row">
+          <button class="primary" id="btnSave">Save</button>
+          <button id="btnClose">Close</button>
+        </div>
       </div>
-      <label>Backup</label>
-      <small>One file holding Winslow's memory, journal, settings, activity log and shared files list. Your API key is
-        never included.</small>
-      <label class="check"><input type="checkbox" id="bPhotos"> Include shared photos</label>
-      <small>Also includes the text of shared documents. Makes the file much larger; without it, shared files are kept
-        as names and descriptions only. PDFs themselves are never included.</small>
-      <label class="check"><input type="checkbox" id="bFaces"> Include known faces</label>
-      <small>The face prints and names from the People tab. Left out unless you tick this, because they identify people.</small>
-      <div class="row">
-        <button id="btnBackup">Download backup</button>
-        <button id="btnRestore">Restore from backup</button>
-      </div>
-      <input type="file" id="restoreIn" accept=".json,application/json" hidden>
-      <div id="restoreBox" hidden></div>
-      <small id="backupMsg"></small>
-      <div class="row">
-        <button class="danger" id="btnReset">Forget chat</button>
-      </div>
-      <div class="row">
-        <button id="btnSetupLink">🔗 Copy setup link</button>
-      </div>
-      <small>Makes a private link holding your API key, model, voice and settings. Open it in any browser
-        (GitHub Pages, Live Server, a new phone) and Winslow is set up instantly. Bookmark it, but
-        <b>never share or post it</b>: anyone with the link can use your key.</small>
-      <label>Updates</label>
-      <small>Running <b id="updRunning"></b>. Winslow checks for a newer version on opening, on coming back to the
-        screen and every 30 minutes, and reloads himself when idle. Memory, settings and the journal are kept.</small>
-      <div class="row">
-        <button id="btnCheckUpdate">Check for updates</button>
-        <button id="btnReloadNow">Reload now</button>
-      </div>
-      <small id="updMsg"></small>
-      <label class="check"><input type="checkbox" id="sDebug"> Show debug info</label>
-      <small id="debugLine"></small>
-      <small id="settingsMsg"></small>
     </div>
   </div>
 
@@ -1001,7 +1039,7 @@
    1. STORAGE: everything the robot knows lives in one object,
       saved in this browser's localStorage (on the phone).
    ========================================================= */
-const APP_VERSION = "v7.2";         // keep version.json in step with this
+const APP_VERSION = "v7.3";         // keep version.json in step with this
 // iPhone bug: after rotating, fixed buttons can be drawn in one place but tappable in another.
 // Snapping the page back to the top re-syncs them.
 function resyncLayout() {
@@ -3039,7 +3077,18 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && pre
    ========================================================= */
 const $ = id => document.getElementById(id);
 const panel = $("settings");
+// Settings tabs (v7.3): remembers the last one for this visit; with no API key it opens on Brain.
+let setTab = "brain";
+function showSetTab(tab) {
+  if (!document.querySelector(`.spanel[data-stab="${tab}"]`)) tab = "brain";
+  setTab = tab;
+  document.querySelectorAll("#setTabs [role=tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.stab === tab)));
+  document.querySelectorAll(".spanel").forEach(p => { p.hidden = p.dataset.stab !== tab; });
+  panel.scrollTop = 0;
+}
+$("setTabs").addEventListener("click", e => { const b = e.target.closest("[data-stab]"); if (b) showSetTab(b.dataset.stab); });
 function openSettings() {
+  showSetTab(brain.apiKey ? setTab : "brain");
   renderUpdate();                                        // running version, update status (section: automatic updates)
   $("sKey").value = brain.apiKey;
   $("sModel").value = brain.model;
@@ -5931,8 +5980,9 @@ async function applyRestore(mode) {
   restoredGreeting(merge ? added : brain.memory.length, merge);
   if (brain.apiKey) { panel.classList.remove("open"); show(esc(summary)); }
   else {                                                 // a backup never carries the key: ask for it
-    openSettings(); backupMsg(summary + " Backups never carry your API key: enter it at the top and tap Save.");
-    panel.scrollTop = 0; setTimeout(() => $("sKey").focus(), 300);
+    openSettings(); showSetTab("brain");
+    $("settingsMsg").textContent = summary + " Backups never carry your API key: enter it above and tap Save.";
+    setTimeout(() => $("sKey").focus(), 300);
   }
 }
 // Read everything back from storage, as on a fresh start.
