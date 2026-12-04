@@ -866,6 +866,16 @@
         "Winslow" or "wait" stops him and he listens for what you want next. He ignores those words when he
         is the one saying them. Your voice has to carry over his, so speak up, or tap. Switch this off if he keeps cutting himself short.</small>
 
+      <label for="sEar">Microphone while he talks</label>
+      <select id="sEar">
+        <option value="after">Off until he finishes (no crackle; tap to interrupt)</option>
+        <option value="open">Stays on (voice interruptions, no switching)</option>
+        <option value="reopen">Back on just after he starts (older behaviour)</option>
+      </select>
+      <small>Only matters with Wake word and "Let me interrupt him" on. Switching the microphone on while he is
+        talking can make his second or third word crackle on some phones. "Stays on" keeps the wake-word microphone
+        running through his lines so your voice can still stop him; if his first words crackle with it, use "Off until he finishes". This phone only.</small>
+
       <label for="sSense">Listening sensitivity: <span id="senseVal"></span></label>
       <input type="range" id="sSense" min="0" max="2" step="1">
       <small>How sure Winslow must be before acting on what he hears. Strict ignores more background sound but may
@@ -991,7 +1001,7 @@
    1. STORAGE: everything the robot knows lives in one object,
       saved in this browser's localStorage (on the phone).
    ========================================================= */
-const APP_VERSION = "v7.1";         // keep version.json in step with this
+const APP_VERSION = "v7.2";         // keep version.json in step with this
 // iPhone bug: after rotating, fixed buttons can be drawn in one place but tappable in another.
 // Snapping the page back to the top re-syncs them.
 function resyncLayout() {
@@ -1030,6 +1040,7 @@ const DEFAULTS = {
   followFaces: false,
   faceGate: true,    // "Only listen when I'm in view" (only applies while Follow faces is on)
   bargeIn: true,     // "Let me interrupt him": a tap, or (with Wake word) his name / stop / cancel / wait, cuts his speech
+  earMode: "after", // "Microphone while he talks" (v7.2, device-only): after = shut until he finishes, reopen = back 400 ms in, open = never closed for his lines
   wakeWord: false,   // "Wake word": listen for the name on this phone instead of waiting for a tap (section 16)
   noisy: false,      // "Noisy room mode": act only on sentences that contain the robot's name
   sensitivity: "normal",   // "Listening sensitivity": "strict" | "normal" | "relaxed" (LISTEN_LEVELS)
@@ -1622,7 +1633,8 @@ function speak(text, onDone, opts = {}) {
     noteAudio();
     // Interruptions need the wake-word ear while he talks: reopen it only once his voice is already going,
     // so the opening words are never played over a microphone that is just switching on.
-    if (gen === speakGen && brain.wakeWord && bargeOn()) {
+    // Only in "reopen" mode (v7.2): on the Pixel that switch-on crackled his second or third word.
+    if (gen === speakGen && brain.wakeWord && bargeOn() && earMode() === "reopen") {
       voiceHoldUntil = Date.now() + BARGE_REOPEN_MS;
       setTimeout(() => { if (gen === speakGen) try { wakeTick(); } catch {} }, BARGE_REOPEN_MS + 20);
     }
@@ -1630,7 +1642,8 @@ function speak(text, onDone, opts = {}) {
       (ho.bed ? `speaker bed on${ho.warm ? " (speaker was idle, woken first)" : ""}; ` : "speaker bed unavailable (no tap yet?); ") +
       (ho.recWait != null ? `recognition ${ho.recWait.ok ? "closed" : "had not closed"} after ${ho.recWait.ms} ms; ` : "") +
       `waited ${ho.wait} ms (setting ${handoffMs()} ms); voice started ${startT - handedAt} ms after that` +
-      (brain.wakeWord && bargeOn() ? `; ear back ${BARGE_REOPEN_MS} ms into the line` : ""));
+      (!(brain.wakeWord && bargeOn()) ? "" : earMode() === "reopen" ? `; ear back ${BARGE_REOPEN_MS} ms into the line`
+        : ho.keep ? "; wake-word mic kept on through the line" : "; mic off until he finishes"));
   };
   u.onstart = () => { mouthOn(); if (gen === speakGen && !sayBoundary) sayT0 = Date.now(); onStarted(); };
   u.onboundary = e => { if (gen === speakGen && e.name !== "sentence") { sayBoundary = true; renderSay(e.charIndex); } };
@@ -1649,7 +1662,9 @@ function speak(text, onDone, opts = {}) {
       audioBedStop();                                    // a short tail, so the last word's fade isn't clipped
       speakingUntil = 0; sayEnd(); mouthOff();
       // The ears come back AFTER_SPEECH_MS after his voice stops (the browser's recognition waits the same in startListening).
-      voiceHoldUntil = speechEndedAt + AFTER_SPEECH_MS;
+      // A wake-word mic kept on through the line ("Stays on") simply carries on: no switch at all.
+      voiceHoldUntil = earKeep && wakeStream ? 0 : speechEndedAt + AFTER_SPEECH_MS;
+      earKeep = false;
       setTimeout(() => { try { wakeTick(); } catch {} }, AFTER_SPEECH_MS + 20);
     }
     onDone && onDone();
@@ -1685,6 +1700,8 @@ const REC_CLOSE_MAX_MS = 800;
 const HANDOFF_DEFAULT = 200, BARGE_REOPEN_MS = 400;
 const handoffMs = () => { const n = Number(brain.handoffMs); return Number.isFinite(n) ? Math.max(0, Math.min(500, Math.round(n))) : HANDOFF_DEFAULT; };
 let micClosedAt = 0, voiceHoldUntil = 0;   // voiceHoldUntil: the wake-word ear stays shut until then (see wakeWanted)
+let earKeep = false;                       // this line keeps the wake-word mic on ("Microphone while he talks": Stays on)
+const earMode = () => ["after", "open", "reopen"].includes(brain.earMode) ? brain.earMode : "after";
 function audioHandoff() {
   const now = Date.now(), wasRec = !!(rec || listening), wasWake = !!(wakeStream || wakeOpening);
   voiceHoldUntil = now + 120000;                         // held until his voice starts (barge-in) or ends; see speak()
@@ -1695,16 +1712,20 @@ function audioHandoff() {
     const r = dropListening();
     if (r) recClosed = new Promise(res => { try { r.addEventListener("end", () => res(true), { once: true }); } catch { res(false); } });
   }
-  if (wasWake) wakeRelease();
+  // "Stays on": a wake-word mic that is already running is left alone for the line (never switched mid-line).
+  const keep = !wasRec && !!wakeStream && brain.wakeWord && bargeOn() && earMode() === "open";
+  earKeep = keep;
+  const closing = wasWake && !keep;
+  if (closing) wakeRelease();
   const delay = handoffMs();
-  const mic = wasRec ? "browser recognition was open" : wasWake ? "wake-word mic was open"
+  const mic = wasRec ? "browser recognition was open" : keep ? "wake-word mic open (kept on)" : wasWake ? "wake-word mic was open"
     : micClosedAt ? `mic closed ${fmtAgo(now - micClosedAt)} ago` : "no mic open this visit";
-  let wait = (wasRec || wasWake) ? delay : Math.max(0, micClosedAt + delay - now);
+  let wait = (wasRec || closing) ? delay : Math.max(0, micClosedAt + delay - now);
   const quietFor = lastAudioAt ? now - lastAudioAt : Infinity;
   const bed = audioBedStart();                           // keeps the speaker awake until the line ends
   const warm = bed && quietFor > WARM_AFTER_MS;
   if (warm) wait = Math.max(wait, WARM_MS);
-  return { mic, wait, warm, bed, recClosed, since: lastAudioAt ? fmtAgo(quietFor) + " ago" : "none this visit" };
+  return { mic, wait, warm, bed, keep, recClosed, since: lastAudioAt ? fmtAgo(quietFor) + " ago" : "none this visit" };
 }
 const fmtAgo = ms => ms < 1000 ? `${Math.round(ms)} ms` : ms < 120000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 60000)} min`;
 // Interruptions ("barge-in"): stop him mid-sentence. Returns false if he wasn't speaking aloud.
@@ -3032,6 +3053,7 @@ function openSettings() {
   $("sNoisy").checked = !!brain.noisy;
   $("sWake").checked = !!brain.wakeWord;
   $("sBarge").checked = bargeOn();
+  $("sEar").value = earMode();
   $("sSense").value = LISTEN_ORDER.indexOf(listenKey());
   $("sConvo").checked = brain.convo !== false;
   $("sWeb").checked = brain.webSearch !== false;
@@ -3164,6 +3186,7 @@ $("btnSave").addEventListener("click", () => {
   const wakeWas = !!brain.wakeWord, bargeWas = bargeOn();
   brain.wakeWord = $("sWake").checked;
   brain.bargeIn = $("sBarge").checked;
+  brain.earMode = $("sEar").value;
   save();
   if (brain.followFaces && !followWas) startTracking();
   if (!brain.followFaces && followWas) stopTracking();
@@ -6432,7 +6455,8 @@ let wakeOpening = false, wakeGen = 0, wakeLastAt = 0, wakeLoudAt = 0, wakeHoldUn
 
 const wakeName = () => plainWords(brain.name).replace(/'/g, "") || "winslow";
 function wakeWanted() {
-  return !!brain.wakeWord && !document.hidden && !listening && !rec && Date.now() >= wakeHoldUntil && Date.now() >= voiceHoldUntil;
+  return !!brain.wakeWord && !document.hidden && !listening && !rec && Date.now() >= wakeHoldUntil &&
+    (Date.now() >= voiceHoldUntil || (earKeep && !!wakeStream));   // "Stays on": a running mic is kept through his line
 }
 function loadVoskLib() {
   return new Promise((res, rej) => {
