@@ -991,7 +991,7 @@
    1. STORAGE: everything the robot knows lives in one object,
       saved in this browser's localStorage (on the phone).
    ========================================================= */
-const APP_VERSION = "v7.0";         // keep version.json in step with this
+const APP_VERSION = "v7.1";         // keep version.json in step with this
 // iPhone bug: after rotating, fixed buttons can be drawn in one place but tappable in another.
 // Snapping the page back to the top re-syncs them.
 function resyncLayout() {
@@ -1451,19 +1451,31 @@ function sharedCtx() {
   return audioCtx;
 }
 const noteAudio = () => { lastAudioAt = Date.now(); };
-// Warm-up: 150 ms of near-silence (about -80 dB of noise, not digital zeros, which some phones skip) so the
-// phone's speaker path is awake before his voice starts. Used when nothing has played for 30 s.
-const WARM_AFTER_MS = 30000, WARM_MS = 150;
-function audioWarm() {
+// Speaker bed (v7.1): near-silence (about -80 dB of noise, not digital zeros, which phones and Chrome treat as
+// "nothing playing") from the moment a line is handed off until it ends. Android puts the speaker amplifier in
+// standby after a few seconds of quiet and switching it back on can crackle; v7.0's 150 ms warm-up only ran after
+// 30 s of quiet and ended before the voice engine actually made a sound, so the amp could still sleep in the gap.
+// If nothing has played for WARM_AFTER_MS, the voice also waits at least WARM_MS for the path to wake.
+const WARM_AFTER_MS = 2000, WARM_MS = 150, BED_TAIL_MS = 400;
+let bedSrc = null, bedStopT = null;
+function audioBedStart() {
+  clearTimeout(bedStopT); bedStopT = null;
+  if (bedSrc) return true;
   const c = audioCtx; if (!c) return false;
   try {
     if (c.state === "suspended") c.resume().catch(() => {});
-    const n = Math.round(c.sampleRate * WARM_MS / 1000), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+    const n = c.sampleRate, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);   // 1 s, looped
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * 1e-4;
-    const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start();
+    const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.connect(c.destination); s.start();
+    bedSrc = s;
     noteAudio();
     return true;
   } catch { return false; }
+}
+function audioBedStop(afterMs = BED_TAIL_MS) {
+  clearTimeout(bedStopT);
+  const end = () => { bedStopT = null; if (bedSrc) { try { bedSrc.stop(); bedSrc.disconnect(); } catch {} bedSrc = null; } };
+  if (afterMs > 0) bedStopT = setTimeout(end, afterMs); else end();
 }
 // Every microphone of ours asks for the same processing, stated explicitly (v7.0). Echo cancelling stays OFF: on
 // the Pixel it switches the phone to call-style audio and makes his voice very quiet (v6.6/v6.7).
@@ -1614,8 +1626,10 @@ function speak(text, onDone, opts = {}) {
       voiceHoldUntil = Date.now() + BARGE_REOPEN_MS;
       setTimeout(() => { if (gen === speakGen) try { wakeTick(); } catch {} }, BARGE_REOPEN_MS + 20);
     }
-    if (brain.debug) logEvent("audio", `Voice: ${ho.mic}; last sound ${ho.since}; ${ho.warm ? "warm-up played; " : ""}` +
-      `waited ${ho.wait} ms (setting ${handoffMs()} ms); voice started ${startT - t0 - ho.wait} ms after that` +
+    if (brain.debug) logEvent("audio", `Voice: ${ho.mic}; last sound ${ho.since}; ` +
+      (ho.bed ? `speaker bed on${ho.warm ? " (speaker was idle, woken first)" : ""}; ` : "speaker bed unavailable (no tap yet?); ") +
+      (ho.recWait != null ? `recognition ${ho.recWait.ok ? "closed" : "had not closed"} after ${ho.recWait.ms} ms; ` : "") +
+      `waited ${ho.wait} ms (setting ${handoffMs()} ms); voice started ${startT - handedAt} ms after that` +
       (brain.wakeWord && bargeOn() ? `; ear back ${BARGE_REOPEN_MS} ms into the line` : ""));
   };
   u.onstart = () => { mouthOn(); if (gen === speakGen && !sayBoundary) sayT0 = Date.now(); onStarted(); };
@@ -1632,6 +1646,7 @@ function speak(text, onDone, opts = {}) {
     speechEndedAt = Date.now();                          // the mic stays shut for 300 ms after this
     noteAudio();
     if (gen === speakGen) {                              // unless a newer line cut this one off
+      audioBedStop();                                    // a short tail, so the last word's fade isn't clipped
       speakingUntil = 0; sayEnd(); mouthOff();
       // The ears come back AFTER_SPEECH_MS after his voice stops (the browser's recognition waits the same in startListening).
       voiceHoldUntil = speechEndedAt + AFTER_SPEECH_MS;
@@ -1643,15 +1658,29 @@ function speak(text, onDone, opts = {}) {
   finish.waiting = true;                                 // still in the handoff, not yet handed to the voice
   u.onend = u.onerror = finish;
   speakFinish = finish;
-  setTimeout(() => {
+  let handedAt = 0;
+  const handOver = () => {
     if (finished || gen !== speakGen) return;
     finish.waiting = false;
+    handedAt = Date.now();
+    speakingUntil = handedAt + estimate;
     // iPhone sometimes never reports the end of speech: don't let that stall everything.
     fallback = setTimeout(finish, estimate * 1.5 + 1000);
     startGuard = setTimeout(onStarted, 1500);           // some browsers never send onstart
     speechSynthesis.speak(u);
-  }, ho.wait);
+  };
+  if (ho.recClosed) {
+    // The handoff delay counts from when recognition really let go of the mic (or REC_CLOSE_MAX_MS at most).
+    speakingUntil = t0 + REC_CLOSE_MAX_MS + ho.wait + estimate;
+    const capped = new Promise(res => setTimeout(() => res(false), REC_CLOSE_MAX_MS));
+    Promise.race([ho.recClosed, capped]).then(ok => {
+      ho.recWait = { ok, ms: Date.now() - t0 };
+      ho.wait = Math.max(handoffMs(), ho.warm ? WARM_MS - (Date.now() - t0) : 0);
+      setTimeout(handOver, ho.wait);
+    });
+  } else setTimeout(handOver, ho.wait);
 }
+const REC_CLOSE_MAX_MS = 800;
 // Before each line: close the browser's recognition and the wake-word microphone, and work out how long to wait.
 const HANDOFF_DEFAULT = 200, BARGE_REOPEN_MS = 400;
 const handoffMs = () => { const n = Number(brain.handoffMs); return Number.isFinite(n) ? Math.max(0, Math.min(500, Math.round(n))) : HANDOFF_DEFAULT; };
@@ -1659,16 +1688,23 @@ let micClosedAt = 0, voiceHoldUntil = 0;   // voiceHoldUntil: the wake-word ear 
 function audioHandoff() {
   const now = Date.now(), wasRec = !!(rec || listening), wasWake = !!(wakeStream || wakeOpening);
   voiceHoldUntil = now + 120000;                         // held until his voice starts (barge-in) or ends; see speak()
-  if (wasRec) dropListening();
+  // The browser's recognition lets go of the mic only when it ends (abort() is asynchronous on Android):
+  // speak() waits for that "end" (up to REC_CLOSE_MAX_MS) before counting the handoff delay.
+  let recClosed = null;
+  if (wasRec) {
+    const r = dropListening();
+    if (r) recClosed = new Promise(res => { try { r.addEventListener("end", () => res(true), { once: true }); } catch { res(false); } });
+  }
   if (wasWake) wakeRelease();
   const delay = handoffMs();
   const mic = wasRec ? "browser recognition was open" : wasWake ? "wake-word mic was open"
     : micClosedAt ? `mic closed ${fmtAgo(now - micClosedAt)} ago` : "no mic open this visit";
   let wait = (wasRec || wasWake) ? delay : Math.max(0, micClosedAt + delay - now);
   const quietFor = lastAudioAt ? now - lastAudioAt : Infinity;
-  const warm = quietFor > WARM_AFTER_MS && audioWarm();
+  const bed = audioBedStart();                           // keeps the speaker awake until the line ends
+  const warm = bed && quietFor > WARM_AFTER_MS;
   if (warm) wait = Math.max(wait, WARM_MS);
-  return { mic, wait, warm, since: lastAudioAt ? fmtAgo(quietFor) + " ago" : "none this visit" };
+  return { mic, wait, warm, bed, recClosed, since: lastAudioAt ? fmtAgo(quietFor) + " ago" : "none this visit" };
 }
 const fmtAgo = ms => ms < 1000 ? `${Math.round(ms)} ms` : ms < 120000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms / 60000)} min`;
 // Interruptions ("barge-in"): stop him mid-sentence. Returns false if he wasn't speaking aloud.
@@ -1952,6 +1988,7 @@ function dropListening() {
   rec = null; listening = false; micClosedAt = Date.now();
   micBtn.classList.remove("on"); document.body.classList.remove("listening");
   if (convo) awaitingReply = true;
+  return r;
 }
 // Fully release the mic (and speech/sound) when the app is closed or hidden.
 function releaseMic() {
@@ -1962,6 +1999,7 @@ function releaseMic() {
   micBtn.classList.remove("on"); document.body.classList.remove("listening");
   endConvo();
   if ("speechSynthesis" in window) speechSynthesis.cancel();
+  audioBedStop(0);
   if (audioCtx && audioCtx.state === "running") audioCtx.suspend().catch(() => {});
 }
 document.addEventListener("visibilitychange", () => { if (document.hidden) releaseMic(); });
