@@ -223,6 +223,27 @@
   }
   body.typing #typebar { display: block; }
 
+  /* ---------- Talk live (section 22): a small status pill at the bottom; tap = end ---------- */
+  #liveBar { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 8; transform: translateX(-50%);
+             display: none; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; border-radius: 22px;
+             background: rgba(17,24,29,.78); border: 1px solid rgba(124,196,255,.22); color: var(--text);
+             font-family: inherit; font-size: 15px; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  body.live #liveBar, body.live-ended #liveBar { display: inline-flex; }
+  body.dock-open #liveBar, body.typing #liveBar, body.ringing #liveBar, body.dash-open #liveBar { display: none; }
+  #liveBar .ldot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+  #liveBar[data-state="listening"] .ldot { background: var(--eye); }
+  #liveBar[data-state="hearing"] .ldot { background: var(--listen); box-shadow: 0 0 10px var(--listen); }
+  #liveBar[data-state="speaking"] .ldot { background: var(--eye); box-shadow: 0 0 10px var(--glow); animation: lpulse .9s ease-in-out infinite alternate; }
+  #liveBar[data-state="connecting"] .ldot, #liveBar[data-state="thinking"] .ldot, #liveBar[data-state="ending"] .ldot { animation: lpulse .6s ease-in-out infinite alternate; }
+  #liveTime { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  #liveTime:empty { display: none; }
+  #liveBar .lx { color: var(--muted); font-size: 13px; border-left: 1px solid #22323a; padding-left: 10px; }
+  body.live-ended:not(.live) #liveBar .lx { display: none; }
+  @keyframes lpulse { to { opacity: .3; } }
+  @media (prefers-reduced-motion: reduce) { #liveBar .ldot { animation: none !important; } }
+  #dLive[aria-pressed="true"] .icon { stroke: var(--listen); }
+  #dLive:disabled { opacity: .4; }
+
   /* ---------- Vision ---------- */
   body.focusing .eye {
     box-shadow: 0 0 8vmin var(--accent), 0 0 16vmin rgba(124,196,255,.4);
@@ -517,6 +538,7 @@
   .ev.t-timer .tag { color: #f6c48f; }
   .ev.t-skill .tag { color: #a8e6a0; }
   .ev.t-model .tag { color: #c9a8ff; }        .ev.t-diag .tag { color: #9fd0ff; }
+  .ev.t-live .tag { color: var(--listen); }
   /* Lists on the Notes tab (section 17) */
   .litems { list-style: none; }
   .litems li { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid #172229; font-size: 15px; line-height: 1.4; }
@@ -835,10 +857,18 @@
     <button class="iconbtn" id="dCamera" aria-label="Camera">
       <svg class="icon" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>
     </button>
+    <button class="iconbtn" id="dLive" aria-label="Talk live" aria-pressed="false">
+      <svg class="icon" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>
+    </button>
     <button class="iconbtn" id="dSettings" aria-label="Settings">
       <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
     </button>
   </nav>
+  <!-- Talk live (section 22): status while a live voice session runs; tap it to end. His voice plays in #liveAudio. -->
+  <button id="liveBar" aria-live="polite" aria-label="Live voice status: tap to end">
+    <span class="ldot" aria-hidden="true"></span><span id="liveState">Connecting…</span><span id="liveTime"></span><span class="lx">End</span>
+  </button>
+  <audio id="liveAudio" autoplay playsinline></audio>
 
   <div id="preview">
     <div id="pvBubble">
@@ -933,6 +963,7 @@
       <div id="setTabs" role="tablist" aria-label="Settings sections">
         <button role="tab" data-stab="brain" aria-selected="true">Brain</button>
         <button role="tab" data-stab="voice">Voice</button>
+        <button role="tab" data-stab="live">Live</button>
         <button role="tab" data-stab="ears">Ears</button>
         <button role="tab" data-stab="eyes">Eyes</button>
         <button role="tab" data-stab="day">Day</button>
@@ -1014,6 +1045,62 @@
         <label for="sHandoff">Audio handoff delay: <span id="handoffVal"></span></label>
         <input id="sHandoff" type="range" min="0" max="500" step="25">
         <small>Quiet time between a microphone closing and his voice starting. Raise it if his first words crackle. This phone only.</small>
+      </section>
+
+      <!-- ===== Live (v7.5, section 22): OpenAI Realtime voice. All device-only: never in backups or setup links. ===== -->
+      <section class="spanel" data-stab="live" role="tabpanel" hidden>
+        <small>"Talk live" (in the dock: swipe up or tap the bottom of the screen) is a natural spoken conversation through
+          OpenAI's live voice: quick replies, and you can talk over him. Typing, the camera, timers, searches and everything
+          else still use the OpenRouter brain.</small>
+
+        <label for="sOaKey">OpenAI key (live voice)</label>
+        <input id="sOaKey" type="password" placeholder="sk-..." autocomplete="off">
+        <small>Saved only on this phone, in this browser; never in backups or setup links. OpenAI bills each minute of
+          audio, separately from the monthly budget.</small>
+
+        <label for="sLiveVoice">Live voice</label>
+        <select id="sLiveVoice">
+          <option value="cedar">Cedar</option>
+          <option value="marin">Marin</option>
+          <option value="ash">Ash</option>
+          <option value="ballad">Ballad</option>
+          <option value="echo">Echo</option>
+          <option value="verse">Verse</option>
+          <option value="sage">Sage</option>
+          <option value="alloy">Alloy</option>
+          <option value="coral">Coral</option>
+          <option value="shimmer">Shimmer</option>
+        </select>
+        <small>OpenAI's voices, not the phone's. Cedar and Marin sound the most natural.</small>
+
+        <label for="sLiveModel">Live model</label>
+        <select id="sLiveModel">
+          <option value="gpt-realtime-2.1">Full (gpt-realtime-2.1)</option>
+          <option value="gpt-realtime-2.1-mini">Mini, cheaper (gpt-realtime-2.1-mini)</option>
+        </select>
+
+        <label for="sLiveMax">Longest session</label>
+        <select id="sLiveMax">
+          <option value="5">5 min</option>
+          <option value="10">10 min</option>
+          <option value="15">15 min</option>
+          <option value="20">20 min</option>
+          <option value="30">30 min</option>
+          <option value="60">60 min</option>
+        </select>
+
+        <label for="sLiveIdle">End after silence</label>
+        <select id="sLiveIdle">
+          <option value="1">1 min</option>
+          <option value="2">2 min</option>
+          <option value="3">3 min</option>
+          <option value="5">5 min</option>
+        </select>
+        <small>He says so and hangs up, so a forgotten session can't run up the bill.</small>
+
+        <label class="check"><input type="checkbox" id="sLiveEcho"> Echo cancelling in live voice</label>
+        <small>Stops him hearing himself through the speaker and interrupting himself. Turn it off only if he is too quiet,
+          and then use headphones.</small>
       </section>
 
       <!-- ===== Ears ===== -->
@@ -1166,7 +1253,7 @@
    1. STORAGE: everything the robot knows lives in one object,
       saved in this browser's localStorage (on the phone).
    ========================================================= */
-const APP_VERSION = "v7.4";         // keep version.json in step with this
+const APP_VERSION = "v7.5";         // keep version.json in step with this
 // iPhone bug: after rotating, fixed buttons can be drawn in one place but tappable in another.
 // Snapping the page back to the top re-syncs them.
 function resyncLayout() {
@@ -1231,6 +1318,13 @@ const DEFAULTS = {
   budget: 5,             // monthly AI budget in US dollars; 0 = no limit (section 19)
   overBudget: "ask",     // when it's spent: "ask" before each AI request | "block" | "allow"
   spend: null,           // month to date: { month: "YYYY-MM", cost, unpriced, told80, told100, okDay, blockTold }
+  // Talk live (v7.5, section 22): OpenAI Realtime voice. Device-only: never in backups or setup links.
+  openaiKey: "",         // "OpenAI key (live voice)": stays in this browser, like apiKey
+  liveVoice: "cedar",    // one of LIVE_VOICES
+  liveModel: "gpt-realtime-2.1",   // or "gpt-realtime-2.1-mini"
+  liveMaxMin: 10,        // longest session, minutes
+  liveIdleMin: 2,        // end after this many minutes of silence
+  liveEcho: true,        // echo cancelling on the live mic (unlike the other mics: see section 22)
   character: CHARACTER_VERSION
 };
 function load() {
@@ -1316,10 +1410,13 @@ const logReady = new Promise(res => {
     req.onerror = req.onblocked = () => res();           // no IndexedDB: keep events in memory instead
   } catch { res(); }
 });
+// OpenRouter keys (sk-or-…), OpenAI keys (sk-…, sk-proj-…) and OpenAI's short-lived live-voice keys (ek_…).
+const SECRET_RE = /\bsk-or-[A-Za-z0-9_-]{6,}|\bsk-[A-Za-z0-9_-]{16,}|\bek_[A-Za-z0-9]{8,}/g;
 function scrub(s) {
   s = String(s ?? "");
   if (brain.apiKey) s = s.split(brain.apiKey).join("[key]");
-  return s.replace(/sk-or-[A-Za-z0-9_-]{6,}/g, "[key]").slice(0, 500);
+  if (brain.openaiKey && brain.openaiKey.length >= 8) s = s.split(brain.openaiKey).join("[key]");
+  return s.replace(SECRET_RE, "[key]").slice(0, 500);
 }
 function logEvent(type, text, extra) {
   const ev = { t: Date.now(), type, text: scrub(text) };
@@ -1765,6 +1862,7 @@ function mouthSay(text, ms = 2500) { sayStart(text, 1); sayEnd(ms); }
 
 let speakGen = 0;
 function speak(text, onDone, opts = {}) {
+  if (live) liveStop("speak");                           // the browser voice and live voice never talk at once (section 22)
   // He was just cut off: a sentence queued straight behind the one that was stopped is dropped too.
   if (Date.now() - cutAt < 60) { onDone && onDone(); return; }
   hideDock();
@@ -1925,6 +2023,7 @@ function takeCutNote() {
 }
 let speakingUntil = 0, lastSaidAt = 0;
 const isSpeaking = () => Date.now() < speakingUntil;
+let live = null;          // the running "Talk live" session, or null (section 22)
 
 /* =========================================================
    4. EARS: the browser's built-in speech-to-text
@@ -2178,6 +2277,7 @@ function dropListening() {
 }
 // Fully release the mic (and speech/sound) when the app is closed or hidden.
 function releaseMic() {
+  if (live) liveStop("hidden");                          // section 22
   clearTimeout(listenCap);
   listenGen++; pendingConfirm = null;                    // cancels a mic start that was waiting for quiet
   if (rec) { try { rec.abort(); } catch {} }
@@ -2195,6 +2295,7 @@ window.addEventListener("pagehide", releaseMic);
 micBtn.addEventListener("click", toggleMic);
 function toggleMic() {
   unlockSpeech();
+  if (live) { liveStop("tap"); poke(); return; }         // Talk live: a tap on the face ends it (section 22)
   if (ringing.length) { ringTap(); return; }            // a timer is going off: a tap answers it (section 13)
   // A tap while he is talking just stops him, quietly: no reply, no listening.
   if (bargeOn() && cutSpeech()) { listenGen++; endConvo(); show(""); poke(); return; }
@@ -2222,6 +2323,13 @@ function sendTyped() {
   if (!t && !f) return;
   if (f && !f.ready) { show("One moment, still preparing that file."); return; }
   unlockSpeech();
+  if (live && !f) {                                      // Talk live: typed words join the live conversation (section 22)
+    if (!liveTyped(t)) { show("One moment: live voice is still connecting."); return; }
+    typed.value = ""; typed.blur(); updateSendBtn();
+    show(`<b>You:</b> ${esc(t)}`);
+    return;
+  }
+  if (live) liveStop("file");                            // a file needs the usual brain
   typed.value = ""; typed.blur(); clearStaged(); updateSendBtn();
   const words = t || "What do you make of this?";
   show(`<b>You:</b> ${esc(words)}` + (f ? fileCapHtml(f) : ""));
@@ -3508,6 +3616,12 @@ function openSettings() {
   $("sPitch").value = brain.pitch ?? 0.9;
   $("sRate").value = brain.rate ?? 1.0;
   $("sHandoff").value = handoffMs();
+  $("sOaKey").value = oaKey();                           // Live tab (section 22)
+  $("sLiveVoice").value = liveVoice();
+  $("sLiveModel").value = liveModel();
+  $("sLiveMax").value = String(liveMaxMin());
+  $("sLiveIdle").value = String(liveIdleMin());
+  $("sLiveEcho").checked = brain.liveEcho !== false;
   sliderLabels();
   fillVoices(brain.voiceName || "");
   $("settingsMsg").textContent = "";
@@ -3591,6 +3705,12 @@ $("btnSave").addEventListener("click", () => {
   brain.pitch = Number($("sPitch").value);
   brain.rate = Number($("sRate").value);
   brain.handoffMs = Math.max(0, Math.min(500, Number($("sHandoff").value) || 0));
+  brain.openaiKey = $("sOaKey").value.trim();            // Live tab (section 22): device-only
+  brain.liveVoice = LIVE_VOICES.includes($("sLiveVoice").value) ? $("sLiveVoice").value : DEFAULTS.liveVoice;
+  brain.liveModel = LIVE_MODELS[$("sLiveModel").value] ? $("sLiveModel").value : DEFAULTS.liveModel;
+  brain.liveMaxMin = LIVE_MAX_OPTS.includes(+$("sLiveMax").value) ? +$("sLiveMax").value : DEFAULTS.liveMaxMin;
+  brain.liveIdleMin = LIVE_IDLE_OPTS.includes(+$("sLiveIdle").value) ? +$("sLiveIdle").value : DEFAULTS.liveIdleMin;
+  brain.liveEcho = $("sLiveEcho").checked;
   const camChanged = brain.camera !== $("sCamera").value;
   brain.camera = $("sCamera").value;
   brain.sleepAfter = Number($("sSleep").value);
@@ -3667,7 +3787,7 @@ let lastActivity = Date.now(), drowsySince = 0, waking = false, zTimer = null;
 
 function poke() { lastActivity = Date.now(); }
 function sleepBlocked() {
-  return ringing.length > 0 || listening || busy || capturing || camOpening || previewOpen() || waking || dashIsOpen() ||
+  return ringing.length > 0 || listening || !!live || busy || capturing || camOpening || previewOpen() || waking || dashIsOpen() ||
     isSpeaking() || panel.classList.contains("open") || (dreaming && sleepState === "awake");
 }
 
@@ -3831,7 +3951,7 @@ function verNewer(a, b) {                    // is version a newer than version 
 })();
 // Idle = nothing he is doing would be cut off. (When the body exists, "not moving" joins this list.)
 function updIdle() {
-  return !document.hidden && !ringing.length && !listening && !rec && !convo && !busy && !capturing && !camOpening && !isSpeaking() &&
+  return !document.hidden && !ringing.length && !listening && !rec && !convo && !live && !busy && !capturing && !camOpening && !isSpeaking() &&
     !waking && !dreaming && !remarkBusy && !panel.classList.contains("open") && document.activeElement !== typed;
 }
 function reloadTo(ver, isUpdate) {
@@ -4162,7 +4282,7 @@ if (window.visualViewport) {
        Memory, Senses, Status. Never shows the API key.
    ========================================================= */
 const DASH_TABS = ["notes", "timers", "logs", "memory", "journal", "files", "people", "senses", "status"];
-const LOG_TYPES = { heard: "Heard", said: "Said", saw: "Saw", memory: "Memory", search: "Search", remark: "Remark", mood: "Mood", timer: "Timers", skill: "Skills", model: "Models", diag: "Checks", audio: "Audio", ignored: "Ignored", state: "State", error: "Error" };
+const LOG_TYPES = { heard: "Heard", said: "Said", saw: "Saw", memory: "Memory", search: "Search", remark: "Remark", mood: "Mood", timer: "Timers", skill: "Skills", model: "Models", diag: "Checks", audio: "Audio", live: "Live", ignored: "Ignored", state: "State", error: "Error" };
 const dashSay = $("dashSay"), dashBody = $("dashBody"), logList = $("logList"), factList = $("factList");
 const senseVideo = $("senseVideo"), senseCamMsg = $("senseCamMsg"), dashMic = $("dashMic");
 let logFilter = "all", dashTicker = null, sensesOpening = false;
@@ -4557,6 +4677,7 @@ function renderStatus() {
     ["Replies today by model", tierSplitText()],
     ["Last self-check", brain.diag ? `${new Date(brain.diag.t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}: rated ${brain.diag.rating} out of ten` : `Not yet (say "run diagnostics")`],
     ["API key", brain.apiKey ? "Set (hidden)" : "Not set"],
+    ["Live voice", liveStatusText()],
     ["Chats today", `${u.chats}` + (u.ai ? ` (${u.ai} with the AI)` : "")], ["AI cost today (est.)", cost],
     ["Spent this month", spendText()], ["Budget", budgetStateText()],
     ["Morning briefing", brain.briefing === false ? "Off" : `From ${briefFromText()}` + (proToday().briefDay === todayKey() ? " (given today)" : pendingBrief ? " (waiting for a quiet moment" + (speechUnlocked ? ")" : ", or a tap)") : "")],
@@ -4816,7 +4937,7 @@ function heardHook(text) {
 function remarkBlocked() {
   const now = Date.now();
   return document.hidden || sleepState !== "awake" || waking || ringing.length > 0 || listening || convo || busy || capturing || camOpening ||
-    previewOpen() || dashIsOpen() || panel.classList.contains("open") || typingOpen() || isSpeaking() || remarkBusy || dreaming ||
+    previewOpen() || dashIsOpen() || panel.classList.contains("open") || typingOpen() || isSpeaking() || remarkBusy || dreaming || !!live ||
     now - lastSaidAt < 30000 || now - lastHeardAt < AFTER_CHAT_MS;
 }
 // Past 80% of the month's budget, half as many (section 19).
@@ -5009,7 +5130,7 @@ function dreamDue() {
 }
 function dreamIdle() {
   if (listening || convo || busy || capturing || camOpening || previewOpen() || dashIsOpen() || panel.classList.contains("open") ||
-      typingOpen() || isSpeaking() || waking || remarkBusy) return false;
+      typingOpen() || isSpeaking() || waking || remarkBusy || live) return false;
   const now = Date.now();
   if (now < dreamOpenUntil || sleepState !== "awake") return true;      // just opened, or dozing
   return now - lastHeardAt > DREAM_IDLE_MS && now - lastSaidAt > DREAM_IDLE_MS && now - lastTouchAt > DREAM_IDLE_MS;
@@ -6110,7 +6231,8 @@ function easternDay(d = new Date()) {                     // "2026-11-14", by th
 // Last line of defence: the key can never leave in a backup, wherever it might have crept in.
 function noSecrets(json) {
   if (brain.apiKey && brain.apiKey.length >= 8) json = json.split(brain.apiKey).join("[key]");
-  return json.replace(/sk-or-[A-Za-z0-9_-]{6,}/g, "[key]");
+  if (brain.openaiKey && brain.openaiKey.length >= 8) json = json.split(brain.openaiKey).join("[key]");   // live voice (v7.5)
+  return json.replace(SECRET_RE, "[key]");
 }
 async function buildBackup(withPhotos, withFaces) {
   await Promise.all([journalLoaded, filesLoaded, peopleLoaded]);
@@ -6914,7 +7036,7 @@ let wakeOpening = false, wakeGen = 0, wakeLastAt = 0, wakeLoudAt = 0, wakeHoldUn
 
 const wakeName = () => plainWords(brain.name).replace(/'/g, "") || "winslow";
 function wakeWanted() {
-  return !!brain.wakeWord && !document.hidden && !listening && !rec && Date.now() >= wakeHoldUntil &&
+  return !!brain.wakeWord && !document.hidden && !listening && !rec && !live && Date.now() >= wakeHoldUntil &&
     (Date.now() >= voiceHoldUntil || (earKeep && !!wakeStream));   // "Stays on": a running mic is kept through his line
 }
 function loadVoskLib() {
@@ -7821,7 +7943,7 @@ function briefDue(d = new Date()) {
 function briefBlocked() {
   const now = Date.now();
   return document.hidden || sleepState !== "awake" || waking || ringing.length > 0 || listening || convo || busy || capturing || camOpening ||
-    previewOpen() || dashIsOpen() || panel.classList.contains("open") || typingOpen() || isSpeaking() || remarkBusy || dreaming || briefBusy ||
+    previewOpen() || dashIsOpen() || panel.classList.contains("open") || typingOpen() || isSpeaking() || remarkBusy || dreaming || briefBusy || !!live ||
     now - lastSaidAt < 4000 || now - lastHeardAt < 15000;
 }
 // Every 3 s: a waiting briefing goes out as soon as nothing else is happening.
@@ -8435,6 +8557,513 @@ $("diagBox").addEventListener("click", e => {
   const row = brain.diag.results[+b.dataset.i];
   if (row && row.id === "search") { unlockSpeech(); diagSearchTest(row); }
 });
+
+/* =========================================================
+   22. TALK LIVE (v7.5): a natural, quick spoken conversation through OpenAI's Realtime API over WebRTC,
+   straight from the browser (no server). The dock's "Talk live" button, inside its tap:
+     1. his browser voice, the browser's recognition and the wake-word ear are all closed;
+     2. the microphone is requested and, at the same time, a short-lived key is minted with the OpenAI key from
+        settings: POST /v1/realtime/client_secrets with the whole session (type "realtime", model, voice,
+        instructions, input transcription, semantic turn detection that lets you talk over him, the "remember" tool);
+     3. an RTCPeerConnection carries the mic up and his voice back (#liveAudio); its data channel "oai-events"
+        carries the events; the SDP offer goes to POST /v1/realtime/calls with the short-lived key.
+   The face follows the events (orange glow while you speak, thinking, mouth moving while his audio plays; the
+   level of his audio stands in if the server's output_audio_buffer events never come). Your words are captioned at
+   the top, his at his mouth; both go in the log (heard / said, "(live)") and, when it ends, into brain.history so
+   typed chat carries on from it. A face tap, the bar, the dock button, hiding the page, the longest-session limit
+   or the silence limit ends it cleanly (data channel, tracks, peer connection). OpenRouter does everything else.
+   The OpenAI key is device-only: never in backups, setup links or the log (SECRET_RE, scrub(), noSecrets()).
+   ========================================================= */
+const OAI_URL = "https://api.openai.com/v1";
+const LIVE_MODELS = { "gpt-realtime-2.1": "gpt-realtime-2.1", "gpt-realtime-2.1-mini": "gpt-realtime-2.1-mini" };
+const LIVE_VOICES = ["cedar", "marin", "ash", "ballad", "echo", "verse", "sage", "alloy", "coral", "shimmer"];
+const LIVE_MAX_OPTS = [5, 10, 15, 20, 30, 60], LIVE_IDLE_OPTS = [1, 2, 3, 5];
+// Transcription of what you say (for captions and history). gpt-live-transcribe and gpt-realtime-whisper need turn
+// detection off, so they can't be used here. If OpenAI refuses a session (400), simpler ones are tried in turn.
+const LIVE_TRIES = [{ tr: "gpt-transcribe", nr: true }, { tr: "gpt-4o-mini-transcribe", nr: false }, { tr: null, nr: false }];
+const LIVE_CONNECT_MS = 20000, LIVE_BYE_MAX_MS = 9000, LIVE_MEM_MAX = 20;
+const liveModel = () => LIVE_MODELS[brain.liveModel] ? brain.liveModel : DEFAULTS.liveModel;
+const liveVoice = () => LIVE_VOICES.includes(brain.liveVoice) ? brain.liveVoice : DEFAULTS.liveVoice;
+const liveMaxMin = () => LIVE_MAX_OPTS.includes(+brain.liveMaxMin) ? +brain.liveMaxMin : DEFAULTS.liveMaxMin;
+const liveIdleMin = () => LIVE_IDLE_OPTS.includes(+brain.liveIdleMin) ? +brain.liveIdleMin : DEFAULTS.liveIdleMin;
+const oaKey = () => typeof brain.openaiKey === "string" ? brain.openaiKey.trim() : "";
+const liveIs = gen => !!live && live.gen === gen;
+let liveGen = 0, liveEndedT = null;
+const liveAudio = $("liveAudio"), liveBar = $("liveBar"), dLive = $("dLive");
+
+// Function tools for the session. (No body link exists yet, so there are no drive / stop / tilt tools.)
+const LIVE_TOOLS = [{
+  type: "function", name: "remember",
+  description: "Save one lasting fact about your human or their world to your long-term memory: a preference, a person, a routine, a plan or promise (with its date), or a running joke. Use it when they tell you something worth keeping or ask you to remember something. Never for passwords, keys or codes.",
+  parameters: { type: "object", properties: {
+    fact: { type: "string", description: "The fact in one short sentence, in the third person, e.g. \"Sean takes his tea without sugar\"." },
+    category: { type: "string", enum: Object.keys(MEM_CATS) },
+    date: { type: "string", description: "Only if it is about a particular day: YYYY-MM-DD, or MM-DD for every year." } },
+    required: ["fact"] }
+}];
+
+function liveInstructions() {
+  const a = addr();
+  const recent = brain.history.slice(-6).map(m => {
+    let t = m.content;
+    if (m.role === "assistant") { try { t = JSON.parse(t).say || ""; } catch {} }
+    t = String(t || "").replace(/\s+/g, " ").trim().slice(0, 300);
+    return t ? `${m.role === "user" ? "Sean" : "You"}: ${t}` : "";
+  }).filter(Boolean).join("\n");
+  const home = brain.homeCity ? ` Your human lives in or near ${brain.homeGeo && brain.homeGeo.label && brain.homeGeo.q === brain.homeCity ? brain.homeGeo.label : brain.homeCity}.` : "";
+  return `You are ${brain.name}, a butler-style robot companion in the manner of Jarvis and Alfred. You serve Sean, whom you address as '${a}'. You speak with a warm, calm British manner and a dry, gentle wit. This is a live spoken conversation: keep replies to one to three short sentences, sound natural rather than written, never use lists or read out symbols, and stop immediately when Sean starts talking. Ask one short question when unsure. Only claim abilities you actually have. Never say passwords, keys or codes aloud.
+
+YOUR CHARACTER (from your settings; the voice rules above come first):
+${brain.persona}
+
+WHAT YOU CAN DO IN THIS LIVE CONVERSATION: talk, and save things to your long-term memory with the remember tool (then say briefly that you will remember). Here you cannot see, search the web, check the weather, set timers or reminders, read files or move. If asked for one of those, say that ${a} can ask you once live voice has ended (a tap on your face ends it), when your usual brain can do it. Never pretend to have done it.
+
+WHAT YOU REMEMBER about your human and your world (use it lightly, never as a recital):
+${memoryPromptLines().replace(/\[m[a-z0-9]+\] /g, "")}
+
+Right now it is ${nowText()}.${home} Your human is American: US customary units first.
+${moodPrompt()}${recent ? `
+
+THE CONVERSATION JUST BEFORE THIS (typed or spoken through your usual brain, for context only):
+${recent}` : ""}`;
+}
+function liveSession(t) {
+  const input = { turn_detection: { type: "semantic_vad", eagerness: "auto", create_response: true, interrupt_response: true } };
+  if (t.tr) input.transcription = { model: t.tr, language: "en" };
+  if (t.nr) input.noise_reduction = { type: "far_field" };          // a phone across the room, not a headset
+  return { type: "realtime", model: liveModel(), instructions: liveInstructions(), output_modalities: ["audio"],
+           audio: { input, output: { voice: liveVoice() } }, tools: LIVE_TOOLS, tool_choice: "auto", max_output_tokens: 1500 };
+}
+function liveErr(status, message, code) {
+  const e = new Error(String(message || status)); e.status = status; e.code = code || ""; return e;
+}
+async function liveJson(r) {
+  const body = await r.text().catch(() => "");
+  let j = null; try { j = JSON.parse(body); } catch {}
+  const er = j && j.error;
+  return { body, msg: (er && er.message) || body.slice(0, 200), code: er ? (er.code || er.type || "") : "" };
+}
+// Mints the short-lived key (an "ek_…" value) that the browser uses to open the call. Never logged.
+async function liveMint(key) {
+  let last = null;
+  for (let i = 0; i < LIVE_TRIES.length; i++) {
+    const t = LIVE_TRIES[i];
+    let r;
+    try {
+      r = await fetch(`${OAI_URL}/realtime/client_secrets`, {
+        method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ expires_after: { anchor: "created_at", seconds: 120 }, session: liveSession(t) }) });
+    } catch { throw liveErr("network", "the request to OpenAI was blocked or there is no network"); }
+    if (r.ok) {
+      const j = await r.json().catch(() => null);
+      const value = j && (j.value || (j.client_secret && j.client_secret.value));
+      if (typeof value !== "string" || !value) throw liveErr("format", "OpenAI's reply had no session key in it");
+      if (i > 0) logEvent("live", `Session accepted with simpler settings (${t.tr ? "transcription " + t.tr : "no transcription of your words"}, no noise reduction)`);
+      return { value, tr: t.tr };
+    }
+    const e = await liveJson(r);
+    last = liveErr(r.status, e.msg, e.code);
+    if (r.status !== 400) throw last;
+    logEvent("live", `OpenAI refused the session settings (400: ${e.msg})` + (i + 1 < LIVE_TRIES.length ? "; trying simpler ones" : ""));
+  }
+  throw last;
+}
+
+// Tap "Talk live" (dock) = start; tap again (or the bar, or the face) = end. Starts inside the tap, for iPhone.
+function liveStart() {
+  if (live) { liveStop("tap"); return; }
+  unlockSpeech(); poke(); notePresence("touch"); touchEndsDream(); hideDock();
+  if (!oaKey()) {
+    show("Live voice needs an OpenAI key: Settings, Live tab.");
+    mouthSay(`I shall need an OpenAI key for that, ${addr()}.`, 3000);
+    openSettings(); showSetTab("live");
+    return;
+  }
+  if (!window.RTCPeerConnection || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { show("This browser can't do live voice (no WebRTC)."); return; }
+  if (!window.isSecureContext) { show("Live voice needs the microphone, which needs https or localhost."); return; }
+  if (busy) { show(esc(`One moment, ${addr()}: I'm still finishing a thought.`)); return; }
+  if (ringing.length) { ringTap(); return; }
+  // Everything else lets go of the speaker and microphone first.
+  if (isSpeaking()) cutSpeech();
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  listenGen++; if (rec || listening) dropListening();
+  endConvo(); pendingConfirm = null; awaitingReply = false;
+  try { wakeRelease(); } catch {}
+  audioBedStop(0);
+  clearTimeout(liveEndedT); document.body.classList.remove("live-ended");
+  const gen = ++liveGen, now = Date.now();
+  live = { gen, state: "", t0: now, lastVoiceAt: now, turns: [], users: {}, cur: null, botSpeaking: false, userSpeaking: false,
+           bufEvents: false, respActive: false, calls: new Set(), mem: 0, tokIn: 0, tokOut: 0, replies: 0, tr: null };
+  liveSet("connecting");
+  show("Connecting live voice…");
+  logEvent("live", `Starting live voice (${liveModel()}, voice ${liveVoice()}, echo cancelling ${brain.liveEcho !== false ? "on" : "off"})`);
+  // Both start inside the tap: the microphone (and its permission prompt) and the short-lived key.
+  const micP = navigator.mediaDevices.getUserMedia({ audio: { ...MIC_CONSTRAINTS, echoCancellation: brain.liveEcho !== false } });
+  const keyP = liveMint(oaKey());
+  micP.catch(() => {}); keyP.catch(() => {});            // each is awaited below; this just keeps the console quiet
+  live.connT = setTimeout(() => { if (liveIs(gen) && live.state === "connecting") liveFail(gen, liveErr("timeout", "")); }, LIVE_CONNECT_MS);
+  liveConnect(gen, micP, keyP).catch(err => liveFail(gen, err));
+}
+async function liveConnect(gen, micP, keyP) {
+  const mic = await micP;
+  if (!liveIs(gen)) { mic.getTracks().forEach(t => t.stop()); return; }
+  live.mic = mic;
+  micApplied(mic, "Live voice mic");
+  const { value: ek, tr } = await keyP;
+  if (!liveIs(gen)) return;
+  live.tr = tr;
+  const pc = new RTCPeerConnection();
+  live.pc = pc;
+  pc.ontrack = e => {
+    if (!liveIs(gen)) return;
+    const st = (e.streams && e.streams[0]) || new MediaStream([e.track]);
+    liveAudio.srcObject = st;
+    liveAudio.play().catch(() => {});
+    liveWatchOut(gen, st);
+  };
+  pc.onconnectionstatechange = () => {
+    if (!liveIs(gen)) return;
+    const s = pc.connectionState;
+    if (s === "failed") liveFail(gen, liveErr("rtc", "the connection failed"));
+    else if (s === "disconnected") {
+      clearTimeout(live.discT);
+      live.discT = setTimeout(() => { if (liveIs(gen) && pc.connectionState === "disconnected") liveFail(gen, liveErr("rtc", "the connection was lost")); }, 5000);
+    }
+  };
+  mic.getAudioTracks().forEach(t => pc.addTrack(t, mic));
+  const dc = pc.createDataChannel("oai-events");
+  live.dc = dc;
+  dc.onmessage = e => { let ev; try { ev = JSON.parse(e.data); } catch { return; } if (liveIs(gen)) liveEvent(ev); };
+  dc.onopen = () => {
+    if (!liveIs(gen)) return;
+    clearTimeout(live.connT);
+    live.t0 = live.lastVoiceAt = Date.now();             // the session clock starts when the line opens
+    liveSet("listening");
+    chirp();
+    show(esc(`Live, ${addr()}. Just talk; tap my face to end.`));
+    logEvent("live", "Live voice connected" + (live.tr ? "" : " (your words won't be captioned this time)"));
+    live.tick = setInterval(() => liveTick(gen), 1000);
+  };
+  dc.onclose = () => { if (liveIs(gen) && live.state !== "ending") liveFail(gen, liveErr("rtc", "the link closed")); };
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  if (!liveIs(gen)) return;
+  let r;
+  try {
+    r = await fetch(`${OAI_URL}/realtime/calls`, { method: "POST", body: offer.sdp,
+      headers: { Authorization: `Bearer ${ek}`, "Content-Type": "application/sdp" } });
+  } catch { throw liveErr("network", "the call request to OpenAI was blocked or there is no network"); }
+  if (!r.ok) { const e = await liveJson(r); throw liveErr(r.status, e.msg, e.code); }
+  const answer = await r.text();
+  if (!liveIs(gen)) return;
+  await pc.setRemoteDescription({ type: "answer", sdp: answer });
+}
+const liveSend = obj => { try { if (live && live.dc && live.dc.readyState === "open") { live.dc.send(JSON.stringify(obj)); return true; } } catch {} return false; };
+
+const LIVE_LABEL = () => ({ connecting: "Connecting…", listening: "Listening", hearing: "Listening to you", thinking: "Thinking…",
+                            speaking: `${brain.name} speaking`, ending: "Ending…" });
+function liveSet(state) {
+  if (!live) return;
+  live.state = state;
+  document.body.classList.add("live");
+  document.body.classList.toggle("listening", state === "hearing");   // the orange listening glow while you speak
+  liveBar.dataset.state = state;
+  $("liveState").textContent = LIVE_LABEL()[state] || state;
+  dLive.disabled = state === "connecting";               // one session at a time; no double taps while connecting
+  dLive.setAttribute("aria-pressed", "true");
+  dLive.setAttribute("aria-label", "End live voice");
+}
+function liveTick(gen) {                                 // (mmss() is from section 7)
+  if (!liveIs(gen)) return;
+  const L = live, now = Date.now();
+  poke();                                                // a live conversation keeps him awake
+  if (L.botSpeaking || L.userSpeaking) L.lastVoiceAt = now;
+  $("liveTime").textContent = `${mmss(now - L.t0)} / ${mmss(liveMaxMin() * 60000)}`;
+  if (L.state === "ending") return;
+  if (now - L.t0 >= liveMaxMin() * 60000) liveFarewell("max");
+  else if (now - L.lastVoiceAt >= liveIdleMin() * 60000) liveFarewell("idle");
+}
+// The time is up (or the room went quiet): he says so in his live voice, then hangs up.
+function liveFarewell(reason) {
+  const L = live; if (!L || L.state === "ending") return;
+  const text = reason === "max"
+    ? `That's our ${liveMaxMin()} minutes, ${addr()}. Tap Talk live if you'd like to carry on.`
+    : `It has gone quiet, ${addr()}, so I'll close the line. Tap Talk live when you need me.`;
+  L.endReason = reason; L.bye = true; L.byeDone = false;
+  liveSet("ending");
+  show(esc(text));
+  logEvent("live", reason === "max" ? `Longest session (${liveMaxMin()} min) reached` : `${liveIdleMin()} min of silence`);
+  try { L.mic.getAudioTracks().forEach(t => { t.enabled = false; }); } catch {}   // nothing heard now can interrupt the goodbye
+  if (L.respActive) { liveSend({ type: "response.cancel" }); liveSend({ type: "output_audio_buffer.clear" }); }
+  const sent = liveSend({ type: "response.create", response: { tool_choice: "none",
+    instructions: `Say exactly this, calmly, in your own voice, and nothing else: "${text}"` } });
+  L.byeT = setTimeout(() => { if (live === L) liveStop(reason); }, sent ? LIVE_BYE_MAX_MS : 0);
+}
+
+function liveUser(id, at) {                              // one turn of yours, by the server's item id
+  const L = live, k = id || "u" + at;
+  if (!L.users[k]) { L.users[k] = { role: "user", at, text: "" }; L.turns.push(L.users[k]); }
+  return L.users[k];
+}
+function liveBot(id) {                                   // one reply of his, by response id
+  const L = live;
+  if (L.cur && (!id || L.cur.id === id)) return L.cur;
+  const t = L.turns.find(x => x.role === "assistant" && x.id && x.id === id);
+  if (t) return t;
+  L.cur = { role: "assistant", id, at: Date.now(), text: "" }; L.turns.push(L.cur);
+  return L.cur;
+}
+// His words at his mouth: the latest sentence-sized piece of what he is saying.
+function liveMouth(b) {
+  const t = (b.text || "").trim(); if (!t) return;
+  const ch = chunkText(t), last = ch[ch.length - 1].text.trim();
+  clearTimeout(sayHide);
+  speechEl.innerHTML = sayHtml = esc(last);
+  document.body.classList.add("saying");
+  if (dashIsOpen()) $("dashSay").innerHTML = `<b>${esc(brain.name)}:</b> ` + esc(last);
+}
+function liveSpeaking(on) {
+  const L = live; if (!L || L.botSpeaking === on) return;
+  L.botSpeaking = on; L.lastVoiceAt = Date.now();
+  if (on) {
+    mouthOn(); noteAudio(); lastSaidAt = Date.now();
+    if (mood === "thinking") setMood("neutral");
+    if (!L.bye) liveSet("speaking");
+    return;
+  }
+  mouthOff(); noteAudio();
+  clearTimeout(sayHide); sayHide = setTimeout(() => document.body.classList.remove("saying"), 1600);
+  if (L.bye) { if (L.byeDone) setTimeout(() => { if (live === L) liveStop(L.endReason); }, 400); return; }
+  if (L.state === "speaking") liveSet(L.userSpeaking ? "hearing" : "listening");
+}
+// Stand-in for the server's output_audio_buffer events: the level of his incoming audio (not played through
+// Web Audio, only measured: #liveAudio plays it).
+function liveWatchOut(gen, stream) {
+  const c = sharedCtx(); if (!c || !live) return;
+  try {
+    const src = c.createMediaStreamSource(stream), an = c.createAnalyser();
+    an.fftSize = 512; src.connect(an);
+    const buf = new Float32Array(an.fftSize);
+    let loud = 0, quiet = 0;
+    live.outSrc = src;
+    clearInterval(live.outT);
+    live.outT = setInterval(() => {
+      if (!liveIs(gen) || live.bufEvents) return;         // the server's own events are better when they come
+      an.getFloatTimeDomainData(buf);
+      let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i];
+      if (Math.sqrt(s / buf.length) > 0.01) { quiet = 0; if (++loud >= 2) liveSpeaking(true); }
+      else { loud = 0; if (++quiet >= 8) liveSpeaking(false); }
+    }, 100);
+  } catch {}
+}
+
+function liveEvent(ev) {
+  const L = live, now = Date.now();
+  switch (ev.type) {
+    case "session.created": case "session.updated":
+      if (brain.debug) logEvent("live", `${ev.type} (${(ev.session && ev.session.model) || liveModel()})`);
+      break;
+    case "input_audio_buffer.speech_started":
+      L.userSpeaking = true; L.lastVoiceAt = now; poke();
+      if (L.bye) break;
+      liveUser(ev.item_id, now);
+      liveSet("hearing");
+      break;
+    case "input_audio_buffer.speech_stopped":
+      L.userSpeaking = false; L.lastVoiceAt = now;
+      if (L.state === "hearing") { liveSet("thinking"); setMood("thinking"); }
+      break;
+    case "conversation.item.input_audio_transcription.delta": {
+      const u = liveUser(ev.item_id, now);
+      u.text += ev.delta || ""; L.lastVoiceAt = now;
+      if (!L.bye) show(`<b>You:</b> ${esc(u.text)}`);
+      break;
+    }
+    case "conversation.item.input_audio_transcription.completed": {
+      const u = liveUser(ev.item_id, now);
+      u.text = String(ev.transcript || u.text || "").trim(); L.lastVoiceAt = now;
+      if (u.text) { if (!L.bye) show(`<b>You:</b> ${esc(u.text)}`); logEvent("heard", u.text + " (live)"); heardHook(u.text); }
+      break;
+    }
+    case "conversation.item.input_audio_transcription.failed":
+      if (brain.debug) logEvent("live", `Couldn't caption what you said (${(ev.error && (ev.error.message || ev.error.code)) || "no reason given"})`);
+      break;
+    case "response.created":
+      L.respActive = true;
+      L.cur = { role: "assistant", id: ev.response && ev.response.id, at: now, text: "", bye: !!L.bye };
+      L.turns.push(L.cur);
+      break;
+    case "response.output_audio_transcript.delta": case "response.audio_transcript.delta": {
+      const b = liveBot(ev.response_id);
+      b.text += ev.delta || ""; L.lastVoiceAt = now;
+      liveMouth(b);
+      break;
+    }
+    case "response.output_audio_transcript.done": case "response.audio_transcript.done": {
+      const b = liveBot(ev.response_id);
+      if (typeof ev.transcript === "string" && ev.transcript.trim()) b.text = ev.transcript;
+      liveMouth(b);
+      if (b.text.trim()) { logEvent("said", b.text.trim() + " (live)"); if (!b.bye) L.replies++; }
+      break;
+    }
+    case "output_audio_buffer.started": L.bufEvents = true; liveSpeaking(true); break;
+    case "output_audio_buffer.stopped": case "output_audio_buffer.cleared": L.bufEvents = true; liveSpeaking(false); break;
+    case "response.done": liveDone(ev.response || {}); break;
+    case "error": liveServerError(ev.error || {}); break;
+  }
+}
+function liveDone(r) {
+  const L = live;
+  L.respActive = false;
+  const u = r.usage || {};
+  L.tokIn += Number(u.input_tokens) || 0; L.tokOut += Number(u.output_tokens) || 0;
+  if (r.status === "failed") {
+    const d = (r.status_details && r.status_details.error) || {};
+    const why = d.message || d.code || "no reason given";
+    logEvent("error", `Live voice: a reply failed (${why})`);
+    if (/insufficient_quota|quota|billing|credit/i.test(`${d.code} ${d.type} ${d.message}`)) { liveFail(L.gen, liveErr(429, d.message, "insufficient_quota")); return; }
+  }
+  if (L.bye) {
+    L.byeDone = true;
+    setTimeout(() => { if (live === L && !L.botSpeaking) liveStop(L.endReason); }, 1500);   // his audio may still be on its way
+    return;
+  }
+  // Tools he asked for: run them, hand the results back, and let him carry on.
+  const calls = (Array.isArray(r.output) ? r.output : []).filter(o => o && o.type === "function_call" && o.call_id && !L.calls.has(o.call_id));
+  if (calls.length) {
+    for (const c of calls) {
+      L.calls.add(c.call_id);
+      const out = liveTool(c.name, c.arguments);
+      liveSend({ type: "conversation.item.create", item: { type: "function_call_output", call_id: c.call_id, output: JSON.stringify(out) } });
+    }
+    liveSend({ type: "response.create" });
+    return;
+  }
+  if (!L.botSpeaking && (L.state === "thinking" || L.state === "hearing") && !L.userSpeaking) {
+    liveSet("listening");
+    if (mood === "thinking") setMood("neutral");
+  }
+}
+function liveTool(name, raw) {
+  let a = {};
+  try { a = JSON.parse(raw || "{}") || {}; } catch { return { ok: false, error: "the arguments were not valid JSON" }; }
+  if (name === "remember") {
+    const fact = typeof a.fact === "string" ? a.fact.replace(/\s+/g, " ").trim() : "";
+    if (!fact) return { ok: false, error: "no fact was given" };
+    if (live.mem >= LIVE_MEM_MAX) return { ok: false, error: "enough has been saved in this conversation already" };
+    if (SECRET_RE.test(fact) || /\b(password|passcode|pin code|api key)\b/i.test(fact)) { SECRET_RE.lastIndex = 0; return { ok: false, error: "secrets are never stored" }; }
+    SECRET_RE.lastIndex = 0;
+    const n = brain.memory.length;
+    const e = rememberFact({ text: fact, category: MEM_CATS[a.category] ? a.category : "fact", date: typeof a.date === "string" ? a.date : "" });
+    if (!e) return { ok: false, error: "it could not be saved" };
+    live.mem++;
+    save();
+    if (typeof renderMemory === "function" && dashIsOpen() && dashTab === "memory") renderMemory();
+    return { ok: true, saved: e.text, already_known: brain.memory.length === n };
+  }
+  logEvent("live", `He asked for a tool that doesn't exist: ${String(name).slice(0, 40)}`);
+  return { ok: false, error: `there is no tool called ${name}` };
+}
+function liveServerError(e) {
+  const L = live, all = `${e.code || ""} ${e.type || ""} ${e.message || ""}`;
+  if (/insufficient_quota|billing|credit/i.test(all)) { liveFail(L.gen, liveErr(429, e.message, "insufficient_quota")); return; }
+  if (/session_expired|expired|maximum duration/i.test(all)) { liveFail(L.gen, liveErr("expired", e.message)); return; }
+  if (L.bye) { setTimeout(() => { if (live === L) liveStop(L.endReason); }, 800); return; }
+  // Others (a cancel with nothing to cancel, a reply asked for while one was running) are harmless.
+  if (brain.debug) logEvent("live", `OpenAI: ${(e.message || e.code || "error").slice(0, 200)}`);
+}
+// Typed words while live go into the same conversation.
+function liveTyped(text) {
+  const L = live;
+  if (!L || !text || L.state === "connecting" || L.state === "ending" || !L.dc || L.dc.readyState !== "open") return false;
+  const at = Date.now();
+  L.turns.push({ role: "user", at, text });
+  logEvent("heard", text + " (typed, live)"); heardHook(text);
+  if (L.respActive || L.botSpeaking) { liveSend({ type: "response.cancel" }); liveSend({ type: "output_audio_buffer.clear" }); }
+  liveSend({ type: "conversation.item.create", item: { type: "message", role: "user", content: [{ type: "input_text", text }] } });
+  liveSend({ type: "response.create" });
+  L.lastVoiceAt = at;
+  liveSet("thinking"); setMood("thinking");
+  return true;
+}
+
+function liveErrText(err) {
+  const s = err && err.status, m = String((err && err.message) || ""), code = String((err && err.code) || "");
+  const name = err && err.name;
+  if (name === "NotAllowedError" || name === "SecurityError") return "Microphone blocked. Allow it for this site in the browser's site settings, then try again.";
+  if (name === "NotFoundError") return "No microphone found on this device.";
+  if (name === "NotReadableError" || name === "AbortError") return "The microphone is busy with another app. Close it and try again.";
+  if (s === "network") return "Couldn't reach OpenAI: no network, or the browser blocked the request (CORS).";
+  if (s === "timeout") return "Live voice took too long to connect. Try again in a moment.";
+  if (s === "expired") return "The live session reached OpenAI's time limit.";
+  if (s === "rtc") return `The live link dropped (${m}).`;
+  if (s === "format") return "OpenAI's reply was not what I expected. Live voice may have changed; check for an update.";
+  if (s === 401) return "OpenAI didn't accept the key. Check the OpenAI key in Settings, Live tab.";
+  if (s === 429 || s === 402) return /insufficient_quota|quota|billing|credit/i.test(code + " " + m)
+    ? "Live voice is out of credit. Add credit to the OpenAI account (platform.openai.com, Billing)."
+    : "OpenAI is limiting live voice just now. Try again in a minute.";
+  if (s === 403) return `This OpenAI key isn't allowed to use live voice (403): ${m}`;
+  if (s === 404) return `OpenAI doesn't offer ${liveModel()} to this key (404): ${m}`;
+  if (s === 400) return `OpenAI refused the live session settings: ${m}`;
+  if (typeof s === "number" && s >= 500) return `OpenAI's live voice is having trouble (${s}). Try again shortly.`;
+  return `Live voice failed: ${m || name || "unknown error"}`;
+}
+function liveFail(gen, err) {
+  if (!liveIs(gen)) return;
+  const text = liveErrText(err);
+  logEvent("error", "Live voice: " + text);
+  liveStop("error");
+  setMood("sad"); setTimeout(() => setMood("neutral"), 2500);
+  show(esc(text));
+  mouthSay(`My apologies, ${addr()}. Live voice isn't working.`, 3500);
+}
+// Clean shutdown, whatever the reason: "tap", "idle", "max", "error", "hidden", "speak" (another line needs the
+// speaker), "file" (a file was sent: the usual brain takes it).
+function liveStop(reason = "tap") {
+  const L = live; if (!L) return;
+  live = null;
+  clearInterval(L.tick); clearInterval(L.outT);
+  clearTimeout(L.connT); clearTimeout(L.byeT); clearTimeout(L.discT);
+  try { if (L.dc) L.dc.close(); } catch {}
+  try { if (L.mic) L.mic.getTracks().forEach(t => t.stop()); } catch {}
+  try { if (L.pc) { L.pc.getSenders().forEach(s => s.track && s.track.stop()); L.pc.close(); } } catch {}
+  try { if (L.outSrc) L.outSrc.disconnect(); } catch {}
+  try { liveAudio.pause(); liveAudio.srcObject = null; } catch {}
+  micClosedAt = speechEndedAt = Date.now();              // the usual handoff waits count from here (section 3)
+  voiceHoldUntil = Date.now() + AFTER_SPEECH_MS;         // the wake-word ear comes back a moment later
+  mouthOff();
+  clearTimeout(sayHide); sayHide = setTimeout(() => document.body.classList.remove("saying"), L.botSpeaking ? 800 : 0);
+  document.body.classList.remove("live", "listening");
+  if (mood === "thinking") setMood("neutral");
+  dLive.disabled = false; dLive.setAttribute("aria-pressed", "false"); dLive.setAttribute("aria-label", "Talk live");
+  // The bar says "Ended" for a moment (not when the page is being hidden).
+  if (reason !== "hidden") {
+    liveBar.dataset.state = "ended"; $("liveState").textContent = "Live voice ended"; $("liveTime").textContent = "";
+    document.body.classList.add("live-ended");
+    clearTimeout(liveEndedT); liveEndedT = setTimeout(() => document.body.classList.remove("live-ended"), 2500);
+  }
+  if (reason === "tap") show("Live voice ended.");
+  // What was said goes into the chat history, in order, so typed chat carries on from it.
+  const turns = L.turns.filter(t => t.text && t.text.trim() && !t.bye).sort((a, b) => a.at - b.at);
+  for (const t of turns) brain.history.push(t.role === "user" ? { role: "user", content: t.text.trim().slice(0, 1000) }
+    : { role: "assistant", content: JSON.stringify({ say: t.text.trim().slice(0, 1000), emotion: "neutral" }) });
+  if (turns.length) brain.history = brain.history.slice(-12);
+  save();
+  if (L.state !== "connecting") {
+    const mins = (Date.now() - L.t0) / 60000;
+    logEvent("live", `Live voice ended (${{ tap: "tapped", idle: "silence", max: "time limit", error: "error", hidden: "app hidden", speak: "another line needed the speaker", file: "a file was sent" }[reason] || reason}): ` +
+      `${mins < 1 ? Math.round(mins * 60) + " s" : mins.toFixed(1) + " min"}, ${L.replies} repl${L.replies === 1 ? "y" : "ies"}, ` +
+      `${L.tokIn} tokens in / ${L.tokOut} out` + (L.mem ? `, ${L.mem} memor${L.mem === 1 ? "y" : "ies"} saved` : ""));
+  } else if (reason !== "error") logEvent("live", "Live voice cancelled while connecting");
+  setTimeout(() => { try { wakeTick(); } catch {} }, AFTER_SPEECH_MS + 20);
+}
+function liveStatusText() {
+  if (live) return `On: ${(LIVE_LABEL()[live.state] || live.state).toLowerCase()}`;
+  if (!oaKey()) return "No OpenAI key (Settings, Live tab)";
+  return `Ready: ${liveModel()}, voice ${liveVoice()}, up to ${liveMaxMin()} min (ends after ${liveIdleMin()} min of silence)`;
+}
+dLive.addEventListener("click", liveStart);
+liveBar.addEventListener("click", () => { if (live) liveStop("tap"); poke(); });
 
 // First launch only: a short hint, then never again.
 if (!brain.hintShown) {
